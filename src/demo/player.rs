@@ -1,16 +1,15 @@
 //! Player-specific behavior.
 
 use bevy::{
-    image::{ImageLoaderSettings, ImageSampler},
-    prelude::*,
+    image::{ImageLoaderSettings, ImageSampler}, prelude::*
 };
+use rand::Rng;
 
 use crate::{
     AppSystems, PausableSystems,
     asset_tracking::LoadResource,
     demo::{
-        animation::PlayerAnimation,
-        movement::{MovementController, ScreenWrap},
+        Bullets::messages::ProjectileShot, animation::PlayerAnimation, movement::{MovementController, ScreenWrap}
     },
 };
 
@@ -24,7 +23,29 @@ pub(super) fn plugin(app: &mut App) {
             .in_set(AppSystems::RecordInput)
             .in_set(PausableSystems),
     );
+    app.add_systems(
+        Update,
+        change_weapon
+            .in_set(AppSystems::RecordInput)
+            .in_set(PausableSystems),
+    );
+    app.add_systems(
+        Update,
+        shot_projectile
+            .in_set(AppSystems::RecordInput)
+            .in_set(PausableSystems),
+    );
 }
+
+#[derive(Component, Debug, Reflect)]
+#[reflect(Component)]
+pub struct ShootTimer{
+    timer : Timer,
+}
+
+#[derive(Component, Debug, Reflect)]
+#[reflect(Component)]
+pub struct SelectedWeapon(u32);
 
 /// The player character.
 pub fn player(
@@ -48,11 +69,15 @@ pub fn player(
                 index: player_animation.get_atlas_index(),
             },
         ),
-        Transform::from_scale(Vec2::splat(8.0).extend(1.0)),
+        Transform::from_scale(Vec2::splat(4.0).extend(1.0)),
         MovementController {
             max_speed,
             ..default()
         },
+        ShootTimer{
+            timer : Timer::from_seconds(0.25, TimerMode::Once)
+        },
+        SelectedWeapon(1),
         ScreenWrap,
         player_animation,
     )
@@ -88,6 +113,66 @@ fn record_player_directional_input(
     // Apply movement intent to controllers.
     for mut controller in &mut controller_query {
         controller.intent = intent;
+    }
+}
+
+
+fn shot_projectile(
+    time: Res<Time>,
+    input: Res<ButtonInput<KeyCode>>,
+    mut projectile_spawn_messages: MessageWriter<ProjectileShot>,
+    shooting_query: Query<(&Transform, &mut ShootTimer, &SelectedWeapon), With<Player>>,
+){
+    for (transform, mut shoot_timer, selected_weapon) in shooting_query {
+        let mut rng = rand::rng();
+        let angle = rng.random_range(0.0..std::f32::consts::TAU);
+        let forward_direction = Vec2::new(angle.cos(), angle.sin()).normalize();
+        let position = transform.translation;
+
+        shoot_timer.timer.tick(time.delta());
+
+        if input.pressed(KeyCode::Space) && shoot_timer.timer.is_finished() {
+
+            shoot_timer.timer.reset();
+
+            projectile_spawn_messages.write(
+                ProjectileShot {
+
+                    facing_direction: vec2(forward_direction.x, forward_direction.y),
+                    position: vec2(position.x, position.y),
+                    id: selected_weapon.0,
+                }
+            );
+        }
+    }
+}
+
+fn change_weapon(
+    input: Res<ButtonInput<KeyCode>>,
+    mut weapon_query: Query<&mut SelectedWeapon, With<Player>>,
+){
+    for mut weapon in weapon_query {
+        if input.pressed(KeyCode::Digit1) {
+            weapon.0 = 1;
+        }
+        if input.pressed(KeyCode::Digit2) {
+            weapon.0 = 2;
+        }
+        if input.pressed(KeyCode::Digit3) {
+            weapon.0 = 3;
+        }
+        if input.pressed(KeyCode::Digit4) {
+            weapon.0 = 4;
+        }
+        if input.pressed(KeyCode::Digit5) {
+            weapon.0 = 5;
+        }
+        if input.pressed(KeyCode::Digit6) {
+            weapon.0 = 6;
+        }
+        if input.pressed(KeyCode::Digit7) {
+            weapon.0 = 7;
+        }
     }
 }
 
