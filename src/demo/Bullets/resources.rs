@@ -31,5 +31,5 @@ impl DefaultBulletSprites{
 #[derive(Resource, Clone, Reflect)]
 #[reflect(Resource)]
 pub(super) struct DebugSceneEntities{
-    pub target_for_homing : Entity,
+    pub target_for_homing : Vec<Entity>,
 }

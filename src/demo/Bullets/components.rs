@@ -27,11 +27,7 @@ impl ComponentAccumulator {
         self.movement += component;
     }
 
-    pub(super) fn scale(&mut self, factor: Vec2) -> () {
-        self.movement = self.movement * factor;
-    }
-
-    pub(super) fn reset(&mut self) {
+    pub(super) fn set_to_zero(&mut self) {
         self.movement = Vec2::ZERO;
     }
 
@@ -75,4 +71,49 @@ impl default::Default for MovementMixer {
 #[reflect(Component)]
 pub struct BulletMovementIntent {
     intent: f32,
+}
+
+#[derive(Component, Reflect)]
+#[reflect(Component)]
+pub struct PositionAccumulator {
+    composed_position: Vec2,
+    original_position: Vec2,
+}
+
+impl PositionAccumulator {
+    pub fn new(original_position: Vec2) -> Self {
+        Self {
+            composed_position: Vec2::ZERO,
+            original_position,
+        }
+    }
+
+    pub fn add_position(&mut self, position: Vec2){
+        self.composed_position += position;
+    }
+
+    pub fn get_position(&self) -> Vec2{
+        return self.composed_position;
+    }
+
+    pub fn get_original_position(&self) -> Vec2{
+        return self.original_position;
+    }
+
+    pub fn set_original_position(&mut self, position: Vec2){
+        self.original_position = position;
+    }
+
+    pub fn reset(&mut self){
+        self.composed_position = Vec2::ZERO;
+    }
+}
+
+impl Default for PositionAccumulator {
+    fn default() -> Self {
+        Self {
+            composed_position: Vec2::ZERO,
+            original_position: Vec2::ZERO,
+        }
+    }
 }

@@ -1,19 +1,90 @@
-use bevy::reflect::Reflect;
-use crate::demo::Bullets::ParameterFunctions::ParameterFunctionCalculation;
+//! Exponential function implementation.
+//!
+//! An exponential function represents exponential growth or decay patterns
+//! with a configurable base: f(x) = b^x
+//!
+//! # Mathematical Properties
+//!
+//! - **Function**: f(x) = b^x where b > 0
+//! - **Integral**: ∫ b^x dx = (1/ln(b)) · b^x + C
+//! - **Domain**: All real numbers (-∞, +∞)
+//! - **Range**: (0, +∞)
+//!
+//! # Special Cases
+//!
+//! - When b = e (Euler's number), the integral simplifies to e^x
+//! - When b > 1, represents exponential growth
+//! - When 0 < b < 1, represents exponential decay
+//! - When b = 1, the function is constant f(x) = 1
 
-#[derive(Reflect)]
+use serde::{Deserialize, Serialize};
+use bevy::reflect::Reflect;
+use crate::demo::Bullets::ParameterFunctions::{
+    ParameterFunctionCalculation,
+    error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
+};
+
+/// An exponential function with configurable base.
+///
+/// Mathematically represents f(x) = b^x where b is the base.
+///
+/// # Examples
+///
+/// ```ignore
+/// let exp = ExponentialFunction::new(2.0).unwrap();
+/// assert_eq!(exp.get_value(3.0).unwrap(), 8.0); // 2^3 = 8
+///
+/// let natural = ExponentialFunction::default(); // base = e
+/// ```
+#[derive(Reflect, Serialize, Deserialize, Clone)]
 pub struct ExponentialFunction {
+    /// The base of the exponential function. Must be positive.
     base: f32,
 }
 
 impl ExponentialFunction {
-    pub fn new(base: f32) -> Self {
-        if base <= 0.0{
-            panic!("Base must be greater than 0");
+    /// Creates a new exponential function with the specified base.
+    ///
+    /// # Arguments
+    ///
+    /// * `base` - The base of the exponential function. Must be positive.
+    ///
+    /// # Returns
+    ///
+    /// A new `ExponentialFunction`, or an error if the base is invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParameterFunctionValueError::DomainViolation` if:
+    /// - `base` is less than or equal to 0
+    /// - `base` is NaN
+    /// - `base` is infinite
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// let exp = ExponentialFunction::new(2.0).unwrap();
+    /// assert!(ExponentialFunction::new(0.0).is_err());
+    /// assert!(ExponentialFunction::new(-1.0).is_err());
+    /// ```
+    pub fn new(base: f32) -> Result<Self, ParameterFunctionValueError> {
+        if base.is_nan() {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                "Base cannot be NaN".to_string()
+            ));
         }
-        Self {
-            base,
+        if base.is_infinite() {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                "Base cannot be infinite".to_string()
+            ));
         }
+        if base <= 0.0 {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                format!("Base must be greater than 0, got {}", base)
+            ));
+        }
+
+        Ok(Self { base })
     }
 }
 
@@ -26,14 +97,91 @@ impl Default for ExponentialFunction {
 }
 
 impl ParameterFunctionCalculation for ExponentialFunction {
+    /// Evaluates the exponential function at the given point.
+    ///
+    /// Computes b^x where b is the base.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The exponent value.
+    ///
+    /// # Returns
+    ///
+    /// The value b^x, or an error if computation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParameterFunctionValueError` if:
+    /// - The input `x` is NaN or infinite
+    /// - The result is NaN or infinite
+    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+        if x.is_nan() {
+            return Err(ParameterFunctionValueError::nan());
+        }
+        if x.is_infinite() {
+            return Err(ParameterFunctionValueError::infinite());
+        }
 
-    fn get_value(&self, x: f32) -> f32 {
-        return self.base.powf(x);
+        let result = self.base.powf(x);
+
+        if result.is_nan() {
+            return Err(ParameterFunctionValueError::result_nan());
+        }
+        if result.is_infinite() {
+            return Err(ParameterFunctionValueError::result_infinite());
+        }
+
+        Ok(result)
     }
 
-    fn get_integral(&self, x: f32) -> f32 {
-        let integral_coefficient = 1.0 / self.base.ln();
-        return integral_coefficient * self.base.powf(x);
+    /// Computes the definite integral from 0 to `x`.
+    ///
+    /// For an exponential function f(x) = b^x, the integral is:
+    /// ∫₀ˣ b^t dt = (1/ln(b)) · (b^x - 1)
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The upper bound of integration.
+    ///
+    /// # Returns
+    ///
+    /// The integral value, or an error if computation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParameterFunctionIntegralError` if:
+    /// - The input `x` is NaN or infinite
+    /// - The result is NaN or infinite
+    ///
+    /// # Special cases:
+    /// - If the base is 1, the integral is defined as x (geometric interpretation)
+    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+        if x.is_nan() {
+            return Err(ParameterFunctionValueError::nan().into());
+        }
+        if x.is_infinite() {
+            return Err(ParameterFunctionValueError::infinite().into());
+        }
+
+        let ln_base = self.base.ln();
+
+        if ln_base == 0.0 {
+            //technically the integral is undefined for base 1, using the geometric interpretation
+            //  we can say the integral is just x
+            return Ok(x)
+        }
+
+        let integral_coefficient = 1.0 / ln_base;
+        let result = integral_coefficient * (self.base.powf(x) - 1.0);
+
+        if result.is_nan() {
+            return Err(ParameterFunctionValueError::result_nan().into());
+        }
+        if result.is_infinite() {
+            return Err(ParameterFunctionValueError::result_infinite().into());
+        }
+
+        Ok(result)
     }
 }
 
@@ -42,14 +190,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_new_panics_on_zero_base() {
-        let result = std::panic::catch_unwind(|| ExponentialFunction::new(0.0));
+    fn test_new_rejects_zero_base() {
+        let result = ExponentialFunction::new(0.0);
         assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_panics_on_negative_base() {
-        let result = std::panic::catch_unwind(|| ExponentialFunction::new(-2.0));
+    fn test_new_rejects_negative_base() {
+        let result = ExponentialFunction::new(-2.0);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_new_rejects_nan_base() {
+        let result = ExponentialFunction::new(f32::NAN);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_new_rejects_infinite_base() {
+        let result = ExponentialFunction::new(f32::INFINITY);
         assert!(result.is_err());
     }
 
@@ -57,30 +217,55 @@ mod tests {
     fn test_get_value_base_e() {
         let exp = ExponentialFunction::default();
         let x = 1.0;
-        assert!((exp.get_value(x) - std::f32::consts::E).abs() < 1e-5);
+        assert!((exp.get_value(x).unwrap() - std::f32::consts::E).abs() < 1e-5);
     }
 
     #[test]
     fn test_get_value_custom_base() {
-        let exp = ExponentialFunction::new(2.0);
-        assert_eq!(exp.get_value(3.0), 8.0); // 2^3 = 8
-        assert_eq!(exp.get_value(0.0), 1.0); // 2^0 = 1
+        let exp = ExponentialFunction::new(2.0).unwrap();
+        assert_eq!(exp.get_value(3.0).unwrap(), 8.0); // 2^3 = 8
+        assert_eq!(exp.get_value(0.0).unwrap(), 1.0); // 2^0 = 1
+    }
+
+    #[test]
+    fn test_get_value_nan_input() {
+        let exp = ExponentialFunction::new(2.0).unwrap();
+        assert!(exp.get_value(f32::NAN).is_err());
+    }
+
+    #[test]
+    fn test_get_value_infinite_input() {
+        let exp = ExponentialFunction::new(2.0).unwrap();
+        assert!(exp.get_value(f32::INFINITY).is_err());
     }
 
     #[test]
     fn test_get_integral_base_e() {
         let exp = ExponentialFunction::default();
         let x = 1.0;
-        // Integrale di e^x è e^x
-        assert!((exp.get_integral(x) - std::f32::consts::E).abs() < 1e-5);
+        // Integrale di e^x da 0 a 1 è e^1 - e^0 = e - 1
+        let expected = std::f32::consts::E - 1.0;
+        assert!((exp.get_integral(x).unwrap() - expected).abs() < 1e-5);
     }
 
     #[test]
     fn test_get_integral_custom_base() {
-        let exp = ExponentialFunction::new(2.0);
+        let exp = ExponentialFunction::new(2.0).unwrap();
         let x = 3.0;
-        // Integrale di 2^x è (1/ln(2)) * 2^x
-        let expected = (1.0 / 2.0_f32.ln()) * 8.0;
-        assert!((exp.get_integral(x) - expected).abs() < 1e-5);
+        // Integrale di 2^x da 0 a 3 è (1/ln(2)) * (2^3 - 1)
+        let expected = (1.0 / 2.0_f32.ln()) * (8.0 - 1.0);
+        assert!((exp.get_integral(x).unwrap() - expected).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_get_integral_nan_input() {
+        let exp = ExponentialFunction::new(2.0).unwrap();
+        assert!(exp.get_integral(f32::NAN).is_err());
+    }
+
+    #[test]
+    fn test_get_integral_infinite_input() {
+        let exp = ExponentialFunction::new(2.0).unwrap();
+        assert!(exp.get_integral(f32::INFINITY).is_err());
     }
 }

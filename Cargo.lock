@@ -4883,6 +4883,7 @@ dependencies = [
  "bevy_egui",
  "getrandom",
  "rand",
+ "serde",
  "splines",
  "tracing",
 ]

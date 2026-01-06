@@ -75,7 +75,7 @@ pub fn player(
             ..default()
         },
         ShootTimer{
-            timer : Timer::from_seconds(0.25, TimerMode::Once)
+            timer : Timer::from_seconds(0.2, TimerMode::Once) //change coodown here
         },
         SelectedWeapon(1),
         ScreenWrap,
@@ -121,25 +121,43 @@ fn shot_projectile(
     time: Res<Time>,
     input: Res<ButtonInput<KeyCode>>,
     mut projectile_spawn_messages: MessageWriter<ProjectileShot>,
-    shooting_query: Query<(&Transform, &mut ShootTimer, &SelectedWeapon), With<Player>>,
-){
-    for (transform, mut shoot_timer, selected_weapon) in shooting_query {
-        let mut rng = rand::rng();
-        let angle = rng.random_range(0.0..std::f32::consts::TAU);
-        let forward_direction = Vec2::new(angle.cos(), angle.sin()).normalize();
-        let position = transform.translation;
+    mut shooting_query: Query<(&Transform, &mut ShootTimer, &SelectedWeapon), With<Player>>,
+    windows: Query<&Window>,
+    camera_query: Query<(&Camera, &GlobalTransform)>,
+) {
+    // Get the primary window and mouse position
+    let window = if let Some(window) = windows.iter().next() { window } else { return; };
+    let Some(cursor_pos) = window.cursor_position() else { return; };
+
+    // Get camera and its transform
+    let (camera, camera_transform) = if let Some((cam, trans)) = camera_query.iter().next() {
+        (cam, trans)
+    } else {
+        return;
+    };
+
+    // Convert mouse position to world coordinates
+    let world_pos = camera.viewport_to_world_2d(camera_transform, cursor_pos) else { return; };
+
+    if world_pos.is_err() {
+        return;
+    }
+
+    for (transform, mut shoot_timer, selected_weapon) in shooting_query.iter_mut() {
+        let position = transform.translation.truncate();
+
+        // Direction from player to mouse
+        let forward_direction = (world_pos.unwrap() - position).normalize_or_zero();
 
         shoot_timer.timer.tick(time.delta());
 
-        if input.pressed(KeyCode::Space) && shoot_timer.timer.is_finished() {
-
+        if input.pressed(KeyCode::Space) && shoot_timer.timer.finished() {
             shoot_timer.timer.reset();
 
             projectile_spawn_messages.write(
                 ProjectileShot {
-
-                    facing_direction: vec2(forward_direction.x, forward_direction.y),
-                    position: vec2(position.x, position.y),
+                    facing_direction: forward_direction,
+                    position,
                     id: selected_weapon.0,
                 }
             );

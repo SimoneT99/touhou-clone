@@ -1,23 +1,29 @@
-use crate::demo::Bullets::Speed::speed_handler::SpeedCalculation;
+use bevy::reflect::Reflect;
+use crate::demo::Bullets::StatefulFunction::StatefulFunctionCalculation;
 
-pub struct ConstantSpeedData {
+#[derive(Reflect)]
+pub struct ConstantFunction {
     speed: f32,
 }
 
-impl ConstantSpeedData {
+impl ConstantFunction {
     pub fn new(speed: f32) -> Self {
         Self { speed }
     }
 }
 
-impl Default for ConstantSpeedData {
+impl Default for ConstantFunction {
     fn default() -> Self {
         Self { speed: 40.0 }
     }
 }
 
-impl SpeedCalculation for ConstantSpeedData {
-    fn get_speed(&self) -> f32 {
+impl StatefulFunctionCalculation for ConstantFunction {
+    fn get_current(&self) -> f32 {
+        return self.speed;
+    }
+
+    fn get_absolute(&self, _x: f32) -> f32 {
         return self.speed;
     }
 

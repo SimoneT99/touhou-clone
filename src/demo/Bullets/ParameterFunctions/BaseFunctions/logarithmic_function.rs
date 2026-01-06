@@ -1,17 +1,95 @@
-use bevy::reflect::Reflect;
-use crate::demo::Bullets::ParameterFunctions::ParameterFunctionCalculation;
+//! Logarithmic function implementation.
+//!
+//! A logarithmic function represents diminishing growth patterns
+//! with a configurable base: f(x) = log_b(x)
+//!
+//! # Mathematical Properties
+//!
+//! - **Function**: f(x) = log_b(x) where b > 0, b ≠ 1
+//! - **Integral**: ∫ log_b(x) dx = (x·ln(x) - x) / ln(b) + C
+//! - **Domain**: (0, +∞)
+//! - **Range**: All real numbers (-∞, +∞)
+//!
+//! # Special Cases
+//!
+//! - When b = e (Euler's number), represents the natural logarithm ln(x)
+//! - When b = 10, represents the common logarithm log₁₀(x)
+//! - Undefined for x ≤ 0 and b = 1
 
-#[derive(Reflect)]
+use serde::{Serialize, Deserialize};
+use bevy::reflect::Reflect;
+use crate::demo::Bullets::ParameterFunctions::{
+    ParameterFunctionCalculation,
+    error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
+};
+
+/// A logarithmic function with configurable base.
+///
+/// Mathematically represents f(x) = log_b(x) where b is the base.
+///
+/// # Examples
+///
+/// ```ignore
+/// let log2 = LogarithmicFunction::new(2.0).unwrap();
+/// assert_eq!(log2.get_value(8.0).unwrap(), 3.0); // log₂(8) = 3
+///
+/// let natural = LogarithmicFunction::default(); // base = e
+/// ```
+#[derive(Reflect, Serialize, Deserialize, Clone)]
 pub struct LogarithmicFunction {
+    /// The base of the logarithmic function. Must be positive and not equal to 1.
     base: f32,
 }
 
 impl LogarithmicFunction {
-    pub fn new(base: f32) -> Self {
-        if base <= 0.0 || base == 1.0 {
-            panic!("Base must be greater than 0 and not equal to 1");
+    /// Creates a new logarithmic function with the specified base.
+    ///
+    /// # Arguments
+    ///
+    /// * `base` - The base of the logarithm. Must be positive and not equal to 1.
+    ///
+    /// # Returns
+    ///
+    /// A new `LogarithmicFunction`, or an error if the base is invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParameterFunctionValueError::DomainViolation` if:
+    /// - `base` is less than or equal to 0
+    /// - `base` is equal to 1
+    /// - `base` is NaN
+    /// - `base` is infinite
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// let log = LogarithmicFunction::new(10.0).unwrap();
+    /// assert!(LogarithmicFunction::new(0.0).is_err());
+    /// assert!(LogarithmicFunction::new(1.0).is_err());
+    /// ```
+    pub fn new(base: f32) -> Result<Self, ParameterFunctionValueError> {
+        if base.is_nan() {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                "Base cannot be NaN".to_string()
+            ));
         }
-        Self { base }
+        if base.is_infinite() {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                "Base cannot be infinite".to_string()
+            ));
+        }
+        if base <= 0.0 {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                format!("Base must be greater than 0, got {}", base)
+            ));
+        }
+        if base == 1.0 {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                "Base cannot be 1 (logarithm would be undefined)".to_string()
+            ));
+        }
+        
+        Ok(Self { base })
     }
 }
 
@@ -24,20 +102,96 @@ impl Default for LogarithmicFunction {
 }
 
 impl ParameterFunctionCalculation for LogarithmicFunction {
-    fn get_value(&self, x: f32) -> f32 {
-        if x <= 0.0 {
-            panic!("Logarithm undefined for x <= 0");
+    /// Evaluates the logarithmic function at the given point.
+    ///
+    /// Computes log_b(x) where b is the base.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The input value. Must be positive.
+    ///
+    /// # Returns
+    ///
+    /// The value log_b(x), or an error if computation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParameterFunctionValueError` if:
+    /// - The input `x` is less than or equal to 0 (logarithm undefined)
+    /// - The input `x` is NaN or infinite
+    /// - The result is NaN or infinite
+    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+        if x.is_nan() {
+            return Err(ParameterFunctionValueError::nan());
         }
-        x.log(self.base)
+        if x.is_infinite() {
+            return Err(ParameterFunctionValueError::infinite());
+        }
+        if x <= 0.0 {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                format!("Logarithm undefined for x <= 0, got x = {}", x)
+            ));
+        }
+        
+        let result = x.log(self.base);
+        
+        if result.is_nan() {
+            return Err(ParameterFunctionValueError::result_nan());
+        }
+        if result.is_infinite() {
+            return Err(ParameterFunctionValueError::result_infinite());
+        }
+        
+        Ok(result)
     }
 
-    fn get_integral(&self, x: f32) -> f32 {
-        if x <= 0.0 {
-            panic!("Integral undefined for x <= 0");
+    /// Computes the definite integral from 0 to `x`.
+    ///
+    /// For a logarithmic function f(x) = log_b(x), the integral is:
+    /// ∫₀ˣ log_b(t) dt = (x·ln(x) - x) / ln(b)
+    ///
+    /// Note: The integral has a singularity at x = 0, so the lower bound
+    /// is effectively approached as a limit.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The upper bound of integration. Must be positive.
+    ///
+    /// # Returns
+    ///
+    /// The integral value, or an error if computation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ParameterFunctionIntegralError` if:
+    /// - The input `x` is less than or equal to 0
+    /// - The input `x` is NaN or infinite
+    /// - The result is NaN or infinite
+    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+        if x.is_nan() {
+            return Err(ParameterFunctionValueError::nan().into());
         }
+        if x.is_infinite() {
+            return Err(ParameterFunctionValueError::infinite().into());
+        }
+        if x <= 0.0 {
+            return Err(ParameterFunctionValueError::DomainViolation(
+                format!("Integral undefined for x <= 0, got x = {}", x)
+            ).into());
+        }
+        
         // ∫log_b(x) dx = x*ln(x)/ln(b) - x/ln(b) + C
         let ln_base = self.base.ln();
-        (x * x.ln() / ln_base) - (x / ln_base)
+        let result = (x * x.ln() / ln_base) - (x / ln_base);
+        
+        if result.is_nan() {
+            return Err(ParameterFunctionValueError::result_nan().into());
+        }
+        if result.is_infinite() {
+            return Err(ParameterFunctionValueError::result_infinite().into());
+        }
+        
+        Ok(result)
     }
 }
 
@@ -46,14 +200,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_new_panics_on_zero_base() {
-        let result = std::panic::catch_unwind(|| LogarithmicFunction::new(0.0));
+    fn test_new_rejects_zero_base() {
+        let result = LogarithmicFunction::new(0.0);
         assert!(result.is_err());
     }
 
     #[test]
-    fn test_new_panics_on_one_base() {
-        let result = std::panic::catch_unwind(|| LogarithmicFunction::new(1.0));
+    fn test_new_rejects_one_base() {
+        let result = LogarithmicFunction::new(1.0);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_new_rejects_negative_base() {
+        let result = LogarithmicFunction::new(-2.0);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_new_rejects_nan_base() {
+        let result = LogarithmicFunction::new(f32::NAN);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_new_rejects_infinite_base() {
+        let result = LogarithmicFunction::new(f32::INFINITY);
         assert!(result.is_err());
     }
 
@@ -61,44 +233,66 @@ mod tests {
     fn test_get_value_base_e() {
         let logf = LogarithmicFunction::default();
         let x = std::f32::consts::E;
-        assert!((logf.get_value(x) - 1.0).abs() < 1e-5);
+        assert!((logf.get_value(x).unwrap() - 1.0).abs() < 1e-5);
     }
 
     #[test]
     fn test_get_value_custom_base() {
-        let logf = LogarithmicFunction::new(2.0);
-        assert!((logf.get_value(8.0) - 3.0).abs() < 1e-5); // log2(8) = 3
-        assert!((logf.get_value(1.0) - 0.0).abs() < 1e-5); // log2(1) = 0
+        let logf = LogarithmicFunction::new(2.0).unwrap();
+        assert!((logf.get_value(8.0).unwrap() - 3.0).abs() < 1e-5); // log2(8) = 3
+        assert!((logf.get_value(1.0).unwrap() - 0.0).abs() < 1e-5); // log2(1) = 0
     }
 
     #[test]
-    #[should_panic]
-    fn test_get_value_panics_on_nonpositive_x() {
+    fn test_get_value_rejects_zero() {
         let logf = LogarithmicFunction::default();
-        logf.get_value(0.0);
+        assert!(logf.get_value(0.0).is_err());
+    }
+
+    #[test]
+    fn test_get_value_rejects_negative() {
+        let logf = LogarithmicFunction::default();
+        assert!(logf.get_value(-5.0).is_err());
+    }
+
+    #[test]
+    fn test_get_value_rejects_nan() {
+        let logf = LogarithmicFunction::default();
+        assert!(logf.get_value(f32::NAN).is_err());
     }
 
     #[test]
     fn test_get_integral_base_e() {
         let logf = LogarithmicFunction::default();
         let x = std::f32::consts::E;
-        let expected = std::f32::consts::E * 1.0 - std::f32::consts::E; // e*ln(e) - e = e*1 - e = 0
-        assert!((logf.get_integral(x)).abs() < 1e-5);
+        // e*ln(e) - e = e*1 - e = 0
+        assert!((logf.get_integral(x).unwrap()).abs() < 1e-5);
     }
 
     #[test]
     fn test_get_integral_custom_base() {
-        let logf = LogarithmicFunction::new(2.0);
+        let logf = LogarithmicFunction::new(2.0).unwrap();
         let x = 8.0;
         let ln2 = 2.0_f32.ln();
         let expected = (8.0 * 8.0_f32.ln() / ln2) - (8.0 / ln2);
-        assert!((logf.get_integral(x) - expected).abs() < 1e-5);
+        assert!((logf.get_integral(x).unwrap() - expected).abs() < 1e-5);
     }
 
     #[test]
-    #[should_panic]
-    fn test_get_integral_panics_on_nonpositive_x() {
+    fn test_get_integral_rejects_zero() {
         let logf = LogarithmicFunction::default();
-        logf.get_integral(0.0);
+        assert!(logf.get_integral(0.0).is_err());
+    }
+
+    #[test]
+    fn test_get_integral_rejects_negative() {
+        let logf = LogarithmicFunction::default();
+        assert!(logf.get_integral(-5.0).is_err());
+    }
+
+    #[test]
+    fn test_get_integral_rejects_nan() {
+        let logf = LogarithmicFunction::default();
+        assert!(logf.get_integral(f32::NAN).is_err());
     }
 }

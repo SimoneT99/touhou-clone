@@ -6,22 +6,26 @@ use bevy::{
         system::{Commands, ResMut},
     },
     image::{Image, ImageLoaderSettings, ImageSampler, TextureAtlasLayout},
-    math::UVec2,
+    math::{UVec2, ops::sqrt},
 };
 
 use bevy::{
     prelude::*
 };
 
-use crate::{AppSystems, demo::Bullets::{Movements::FollowMovement, messages::ProjectileShot}};
+use crate::{AppSystems, demo::Bullets::{messages::ProjectileShot}};
 
 mod components;
 pub mod messages;
 mod resources;
 mod systems;
-mod Movements;
-mod Speed;
+mod Mixer;
+mod ParameterFunctions;
+mod Time;
+mod Bridging;
+mod Decorators;
 
+mod BaseMovements;
 
 //NOTE: Eventually these could be red from an INI file
 const DEFAULT_BULLETS_SPRITE_PATH: &str = "Bullets/default.png";
@@ -38,24 +42,43 @@ const ATLAS_OFFSET_Y: u32 = 0;
 //TARGET
 const TARGET_IMAGE_PATH: &str = "Bullets/target.png";
 
+#[derive(SystemSet, Debug, Clone, Copy, Eq, PartialEq, Hash, PartialOrd, Ord)]
+enum BulletSystems {
+    /// Tick timers.
+    Setup,
+    /// Pre Movement calculation.
+    PreMovementCalculation,
+    ///Movement calculation.
+    MovementCalculation,
+    /// Post Movement calculation.
+    PostMovementCalculation,
+}
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_systems(Startup, default_sprite_loading);
-    app.add_systems(Startup, setup_target);
 
+    app.configure_sets(
+        Update,
+        (
+            BulletSystems::Setup,
+            BulletSystems::PreMovementCalculation,
+            BulletSystems::MovementCalculation,
+            BulletSystems::PostMovementCalculation,
+        )
+            .chain()
+    );
+
+    app.add_plugins(Time::plugin);
+    app.add_plugins(BaseMovements::plugin);
+    app.add_plugins(Bridging::plugin);
+
+    app.add_systems(Startup, default_sprite_loading);
+    app.add_systems(Startup, setup_targets);
 
     app.add_systems(
         Update,
         (
             systems::projectile_shot_system,
-            Movements::follow_movement_system,
-            Movements::linear_movement_system,
-            Movements::harmonic_movement_system,
-            Movements::aimed_bullet_movement_system,
-            Movements::orbital_movement_system,
-            systems::mixing_system,
-            systems::bridge_movement,
-            systems::reset_accumulator,
+            //Mixer::mixing_system,
         )
             .chain()
             .in_set(AppSystems::Update),
@@ -91,7 +114,7 @@ fn default_sprite_loading(mut commands: Commands, asset_server: ResMut<AssetServ
 }
 
 
-fn setup_target(mut commands: Commands, asset_server: ResMut<AssetServer>) {
+fn setup_targets(mut commands: Commands, asset_server: ResMut<AssetServer>) {
     let image_handle: Handle<Image> = asset_server.load_with_settings(
         TARGET_IMAGE_PATH,
         |settings: &mut ImageLoaderSettings| {
@@ -100,15 +123,31 @@ fn setup_target(mut commands: Commands, asset_server: ResMut<AssetServer>) {
         },
     );
 
-    let target_entity = commands
+    let target_sprite = Sprite::from_image(image_handle.clone());
+
+    let first_target_entity = commands
         .spawn((
-            Transform::from_xyz(0.0, 0.0, 0.0),
-            Sprite::from_image(image_handle),
+            Transform::from_xyz(0.0, 200.0, 0.0),
+            target_sprite.clone(),
+        ))
+        .id();
+
+    let second_target_entity = commands
+        .spawn((
+            Transform::from_xyz(100.0, -1.0*((f32::sqrt(3.0)/2.0) * 200.0 - 100.0), 0.0),
+            target_sprite.clone(),
+        ))
+        .id();
+
+    let third_target_entity = commands
+        .spawn((
+            Transform::from_xyz(-100.0, -1.0*((f32::sqrt(3.0)/2.0) * 200.0 - 100.0), 0.0),
+            target_sprite.clone(),
         ))
         .id();
 
     commands.insert_resource(
         resources::DebugSceneEntities {
-        target_for_homing: target_entity,
+        target_for_homing: vec![first_target_entity, second_target_entity, third_target_entity],
     });
 }
