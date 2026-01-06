@@ -1,4 +1,4 @@
-# Parameter function crate
+# Parameter Function
 This crate enables dynamic parameters calculated analytically.
 For any constructed function, it is possible to calculate:
 - The value of the function at a given point
@@ -18,9 +18,9 @@ Features:
 ## Quality of Life
 - Benchmarks: run with **cargo bench --features benchmarking**
 
-
 ## Use Cases
 - Time-dependent parameters or parameters based on runtime values
+    - The integral is especially useful for calculating time-dependent parameters, such as an entity's position after movement with changing speed
 - Runtime switching of function calculation
 
 ## Limitations
