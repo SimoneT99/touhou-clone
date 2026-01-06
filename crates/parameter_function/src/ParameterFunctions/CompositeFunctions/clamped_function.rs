@@ -66,6 +66,15 @@ pub struct ClampedFunctionData {
 
     /// The upper bound of the clamping interval
     right_bound : f32,
+
+    #[cfg(not(feature = "optimized_for_memory"))]
+    _clamped_zero_integral_cache : Option<f32>,
+
+    #[cfg(not(feature = "optimized_for_memory"))]
+    _left_value_cache : Option<f32>,
+
+    #[cfg(not(feature = "optimized_for_memory"))]
+    _right_value_cache : Option<f32>,
 }
 
 
@@ -123,20 +132,103 @@ impl ClampedFunctionData {
             ));
         }
 
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let _clamped_zero_integral_cache = function.get_integral(
+            f32::clamp(0.0, left_bound, right_bound)
+        ).ok();
+
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let _left_value_cache = function.get_value(left_bound).ok();
+
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let _right_value_cache = function.get_value(right_bound).ok();
+
         Ok(Self {
             function: Box::new(function),
             left_bound,
             right_bound,
+            #[cfg(not(feature = "optimized_for_memory"))]
+            _clamped_zero_integral_cache,
+            #[cfg(not(feature = "optimized_for_memory"))]
+            _left_value_cache,
+            #[cfg(not(feature = "optimized_for_memory"))]
+            _right_value_cache,
         })
     }
+
+
+    #[inline]
+    fn get_left_value(&self) -> Result<f32, ParameterFunctionValueError> {
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let left_value = match self._left_value_cache {
+            Some(val) => val,
+            None => self.function.get_value(self.left_bound)?,
+        };
+        #[cfg(feature = "optimized_for_memory")]
+        let left_value = self.function.get_value(self.left_bound)?;
+        Ok(left_value)
+    }
+
+    #[inline]
+    fn get_right_value(&self) -> Result<f32, ParameterFunctionValueError> {
+         #[cfg(not(feature = "optimized_for_memory"))]
+        let right_value = match self._right_value_cache {
+            Some(val) => val,
+            None => self.function.get_value(self.right_bound)?,
+        };
+        #[cfg(feature = "optimized_for_memory")]
+        let right_value = self.function.get_value(self.right_bound)?;
+        Ok(right_value)
+    }
+
+    #[inline]
+    fn get_clamped_zero_integral(&self) -> Result<f32, ParameterFunctionIntegralError> {
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let clamped_zero_integral = match self._clamped_zero_integral_cache {
+            Some(val) => val,
+            None => self.function.get_integral(
+                f32::clamp(0.0, self.left_bound, self.right_bound)
+            )?,
+        };
+        #[cfg(feature = "optimized_for_memory")]
+        let clamped_zero_integral = self.function.get_integral(
+            f32::clamp(0.0, self.left_bound, self.right_bound)
+        )?;
+        Ok(clamped_zero_integral)
+    }
+
 }
 
 impl Default for ClampedFunctionData {
+
     fn default() -> Self {
+
+        let function = Box::new(ParameterFunction::default());
+        let left_bound = 0.0;
+        let right_bound = 1.0;
+
+
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let _clamped_zero_integral_cache = function.get_integral(
+            f32::clamp(0.0, left_bound, right_bound)
+        ).ok();
+
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let _left_value_cache = function.get_value(left_bound).ok();
+
+        #[cfg(not(feature = "optimized_for_memory"))]
+        let _right_value_cache = function.get_value(right_bound).ok();
+
         Self {
-            function: Box::new(ParameterFunction::default()),
-            left_bound: 0.0,
-            right_bound: 1.0,
+            function,
+            left_bound,
+            right_bound,
+            #[cfg(not(feature = "optimized_for_memory"))]
+            _clamped_zero_integral_cache,
+            #[cfg(not(feature = "optimized_for_memory"))]
+            _left_value_cache,
+            #[cfg(not(feature = "optimized_for_memory"))]
+            _right_value_cache,
         }
     }
 }
@@ -204,16 +296,57 @@ impl ParameterFunctionCalculation for ClampedFunctionData {
     fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
 
         let clamped_x = f32::clamp(x, self.left_bound, self.right_bound);
-        let clamped_zero = f32::clamp(0.0, self.left_bound, self.right_bound);
 
-        let left_value = self.function.get_value(self.left_bound)?;
-        let right_value = self.function.get_value(self.right_bound)?;
+        let left_value = self.get_left_value()?;
+        let right_value = self.get_right_value()?;
+        let clamped_zero_integral = self.get_clamped_zero_integral()?;
 
         let left_integral = left_value * (f32::min(x, self.left_bound) - f32::min(0.0, self.left_bound));
         let right_integral = right_value * (f32::max(x, self.right_bound) - f32::max(0.0, self.right_bound));
-        let middle_integral = self.function.get_integral(clamped_x)? - self.function.get_integral(clamped_zero)?;
+
+        let middle_integral = self.function.get_integral(clamped_x)? - clamped_zero_integral;
 
         Ok(left_integral + middle_integral + right_integral)
+    }
+
+    fn get_integral_between(&self, x_start: f32, x_end: f32) -> Result<f32, ParameterFunctionIntegralError> {
+
+        //general
+        let clamped_x_from = f32::clamp(x_start, self.left_bound, self.right_bound);
+        let clamped_x_to = f32::clamp(x_end, self.left_bound, self.right_bound);
+
+        let clamped_zero = f32::clamp(0.0, self.left_bound, self.right_bound);
+
+        let left_value = self.get_left_value()?;
+        let right_value = self.get_right_value()?;
+
+        let from_integral = self.function.get_integral(clamped_x_from)?;
+        let to_integral = self.function.get_integral(clamped_x_to)?;
+        let integral_of_zero = self.get_clamped_zero_integral()?;
+
+        let min_x_from = f32::min(x_start, self.left_bound);
+        let min_x_to = f32::min(x_end, self.left_bound);
+
+        let max_x_from = f32::max(x_start, self.right_bound);
+        let max_x_to = f32::max(x_end, self.right_bound);
+
+        let left_clamp = f32::min(0.0, self.left_bound);
+        let right_clamp = f32::max(0.0, self.right_bound);
+
+        //from
+        let left_integral_from = left_value * (min_x_from - left_clamp);
+        let right_integral_from = right_value * (max_x_from - right_clamp);
+
+        let left_integral_to = left_value * (min_x_to - left_clamp);
+        let right_integral_to = right_value * (max_x_to - right_clamp);
+
+        let middle_integral_from = from_integral - integral_of_zero;
+        let middle_integral_to = to_integral - integral_of_zero;
+
+        let result = left_integral_to + middle_integral_to + right_integral_to
+                          -left_integral_from - middle_integral_from - right_integral_from;
+
+        Ok(result)
     }
 }
 
