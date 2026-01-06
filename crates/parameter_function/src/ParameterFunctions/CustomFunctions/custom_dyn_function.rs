@@ -18,9 +18,10 @@
 use serde::{Serialize, Deserialize};
 use serde::*;
 
-use bevy::reflect::Reflect;
-use crate::demo::Bullets::ParameterFunctions::{ConstantFunction, ParameterFunctionCalculation, error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}};
-use bevy::prelude::ReflectDefault;
+use crate::ParameterFunctions::BaseFunctions::ConstantFunction;
+use crate::ParameterFunctions::ParameterFunctionCalculation;
+use crate::ParameterFunctions::error_handling::{ParameterFunctionIntegralError, ParameterFunctionValueError};
+
 
 /// A custom dynamic function that wraps any parameter function implementation.
 ///
@@ -45,8 +46,8 @@ use bevy::prelude::ReflectDefault;
 /// - Runtime function composition
 /// - Plugin systems requiring dynamic function registration
 /// - Prototyping with custom function implementations
-#[derive(Reflect, Clone)]
-#[reflect(Default)]
+#[derive(/* Reflect, */ Clone)]
+/* #[reflect(Default)] */
 pub struct CustomDynFunctionData{
 
     /// The function to be used for calculations
@@ -54,7 +55,7 @@ pub struct CustomDynFunctionData{
     /// Also, it needs to be Send + Sync to be used in Bevy's ECS
     ///
     /// NOTE: Serialization and deserialization is not supported for this field
-    #[reflect(ignore)]
+    /* #[reflect(ignore)] */
     function : Box<dyn ParameterFunctionCalculation + Send + Sync>,
 }
 
@@ -168,7 +169,7 @@ impl Clone for Box<dyn ParameterFunctionCalculation + Send + Sync> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::demo::Bullets::ParameterFunctions::BaseFunctions::linear_function::LinearFunction;
+    use crate::ParameterFunctions::BaseFunctions::linear_function::LinearFunction;
 
     #[test]
     fn test_new_with_linear_function() {

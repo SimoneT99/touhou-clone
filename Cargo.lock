@@ -3954,6 +3954,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "parameter_function"
+version = "0.1.0"
+dependencies = [
+ "bevy_reflect",
+ "serde",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4882,6 +4890,7 @@ dependencies = [
  "bevy-inspector-egui",
  "bevy_egui",
  "getrandom",
+ "parameter_function",
  "rand",
  "serde",
  "splines",

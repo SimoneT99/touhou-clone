@@ -20,7 +20,6 @@ pub mod messages;
 mod resources;
 mod systems;
 mod Mixer;
-mod ParameterFunctions;
 mod Time;
 mod Bridging;
 mod Decorators;

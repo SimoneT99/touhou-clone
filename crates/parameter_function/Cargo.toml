@@ -1,0 +1,17 @@
+[package]
+name = "parameter_function"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bevy_reflect = "0.17.3"
+serde = { version = "1.0.228", features = ["derive"] }
+divan = { version = "0.1.21", optional = true }
+rand = { version = "0.9.2", optional = true }
+
+[[bench]]
+name = "mod"
+harness = false
+
+[features]
+benchmarking = ["divan", "rand"]

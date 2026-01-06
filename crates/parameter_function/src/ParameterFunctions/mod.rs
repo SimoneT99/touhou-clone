@@ -14,7 +14,7 @@
 //! ```
 
 use serde::{Serialize, Deserialize};
-use bevy::reflect::Reflect;
+//use bevy::reflect::Reflect;
 
 pub mod BaseFunctions;
 use BaseFunctions::*;
@@ -119,7 +119,7 @@ pub trait ParameterFunctionCalculation {
 /// * `CLAMPED_FUNCTION` - Functions with domain restrictions.
 /// * `CUSTOM` - User-defined functions with first order functions as parameters.
 /// * `CUSTOM_DYN` - User-defined functions using trait objects (ParameterFunctionCalculation).
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect,  */Serialize, Deserialize, Clone)]
 pub enum ParameterFunction {
     /// Basic mathematical functions (constant, linear, polynomial, etc.).
     BASE_FUNCTION(BaseFunction),

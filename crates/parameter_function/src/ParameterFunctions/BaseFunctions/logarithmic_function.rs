@@ -16,11 +16,11 @@
 //! - When b = 10, represents the common logarithm log₁₀(x)
 //! - Undefined for x ≤ 0 and b = 1
 
-use serde::{Serialize, Deserialize};
-use bevy::reflect::Reflect;
-use crate::demo::Bullets::ParameterFunctions::{
+use serde::{Deserialize, Serialize};
+/* use bevy::reflect::Reflect; */
+use crate::ParameterFunctions::{
     ParameterFunctionCalculation,
-    error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
+    error_handling::{ParameterFunctionIntegralError, ParameterFunctionValueError},
 };
 
 /// A logarithmic function with configurable base.
@@ -35,7 +35,7 @@ use crate::demo::Bullets::ParameterFunctions::{
 ///
 /// let natural = LogarithmicFunction::default(); // base = e
 /// ```
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
 pub struct LogarithmicFunction {
     /// The base of the logarithmic function. Must be positive and not equal to 1.
     base: f32,
@@ -70,25 +70,26 @@ impl LogarithmicFunction {
     pub fn new(base: f32) -> Result<Self, ParameterFunctionValueError> {
         if base.is_nan() {
             return Err(ParameterFunctionValueError::DomainViolation(
-                "Base cannot be NaN".to_string()
+                "Base cannot be NaN".to_string(),
             ));
         }
         if base.is_infinite() {
             return Err(ParameterFunctionValueError::DomainViolation(
-                "Base cannot be infinite".to_string()
+                "Base cannot be infinite".to_string(),
             ));
         }
         if base <= 0.0 {
-            return Err(ParameterFunctionValueError::DomainViolation(
-                format!("Base must be greater than 0, got {}", base)
-            ));
+            return Err(ParameterFunctionValueError::DomainViolation(format!(
+                "Base must be greater than 0, got {}",
+                base
+            )));
         }
         if base == 1.0 {
             return Err(ParameterFunctionValueError::DomainViolation(
-                "Base cannot be 1 (logarithm would be undefined)".to_string()
+                "Base cannot be 1 (logarithm would be undefined)".to_string(),
             ));
         }
-        
+
         Ok(Self { base })
     }
 }
@@ -128,20 +129,21 @@ impl ParameterFunctionCalculation for LogarithmicFunction {
             return Err(ParameterFunctionValueError::infinite());
         }
         if x <= 0.0 {
-            return Err(ParameterFunctionValueError::DomainViolation(
-                format!("Logarithm undefined for x <= 0, got x = {}", x)
-            ));
+            return Err(ParameterFunctionValueError::DomainViolation(format!(
+                "Logarithm undefined for x <= 0, got x = {}",
+                x
+            )));
         }
-        
+
         let result = x.log(self.base);
-        
+
         if result.is_nan() {
             return Err(ParameterFunctionValueError::result_nan());
         }
         if result.is_infinite() {
             return Err(ParameterFunctionValueError::result_infinite());
         }
-        
+
         Ok(result)
     }
 
@@ -175,22 +177,24 @@ impl ParameterFunctionCalculation for LogarithmicFunction {
             return Err(ParameterFunctionValueError::infinite().into());
         }
         if x <= 0.0 {
-            return Err(ParameterFunctionValueError::DomainViolation(
-                format!("Integral undefined for x <= 0, got x = {}", x)
-            ).into());
+            return Err(ParameterFunctionValueError::DomainViolation(format!(
+                "Integral undefined for x <= 0, got x = {}",
+                x
+            ))
+            .into());
         }
-        
+
         // ∫log_b(x) dx = x*ln(x)/ln(b) - x/ln(b) + C
         let ln_base = self.base.ln();
         let result = (x * x.ln() / ln_base) - (x / ln_base);
-        
+
         if result.is_nan() {
             return Err(ParameterFunctionValueError::result_nan().into());
         }
         if result.is_infinite() {
             return Err(ParameterFunctionValueError::result_infinite().into());
         }
-        
+
         Ok(result)
     }
 }
@@ -294,5 +298,156 @@ mod tests {
     fn test_get_integral_rejects_nan() {
         let logf = LogarithmicFunction::default();
         assert!(logf.get_integral(f32::NAN).is_err());
+    }
+}
+
+//  ____   _____  _   _   ____  _   _  __  __     _     ____   _  __ ____
+// | __ ) | ____|| \ | | / ___|| | | ||  \/  |   / \   |  _ \ | |/ // ___|
+// |  _ \ |  _|  |  \| || |    | |_| || |\/| |  / _ \  | |_) || ' / \___ \
+// | |_) || |___ | |\  || |___ |  _  || |  | | / ___ \ |  _ < | . \  ___) |
+// |____/ |_____||_| \_| \____||_| |_||_|  |_|/_/   \_\|_| \_\|_|\_\|____/
+// -----------------------------------------------------------------------
+#[cfg(feature = "benchmarking")]
+mod benchmarks {
+    use super::*;
+    use divan::Bencher;
+    use rand::Rng;
+    use std::f32::consts::E;
+
+    fn get_generic_log_function() -> LogarithmicFunction {
+        let mut rng = rand::rng();
+        loop {
+            let value = rng.random_range(0.1..=20.0); // evita 0 e 1
+            if (value - std::f32::consts::E).abs() > f32::EPSILON
+                && (value - 10.0).abs() > f32::EPSILON
+                && value != 1.0
+            {
+                return LogarithmicFunction::new(value).unwrap();
+            }
+        }
+    }
+
+    fn get_natural_log_function() -> LogarithmicFunction {
+        LogarithmicFunction::new(E).unwrap()
+    }
+
+    fn get_normal_log_function() -> LogarithmicFunction {
+        LogarithmicFunction::new(10.0).unwrap()
+    }
+
+    //ln benchmarks
+
+    #[divan::bench]
+    fn natural_logarithm_function_value(bencher: Bencher) {
+        let function = get_natural_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(0.00001..=10000.0)
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn natural_logarithm_function_integral(bencher: Bencher) {
+        let function = get_natural_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(0.00001..=10000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn natural_logarithm_function_integral_between(bencher: Bencher) {
+        let function = get_natural_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(0.00001..=10000.0),
+                    rng_2.random_range(0.00001..=10000.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //normal log benchmarks
+
+    #[divan::bench]
+    fn normal_logarithm_function_value(bencher: Bencher) {
+        let function = get_normal_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(0.00001..=10000.0)
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn normal_logarithm_function_integral(bencher: Bencher) {
+        let function = get_normal_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(0.00001..=10000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn normal_logarithm_function_integral_between(bencher: Bencher) {
+        let function = get_normal_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(0.00001..=10000.0),
+                    rng_2.random_range(0.00001..=10000.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //generic base log benchmarks
+    #[divan::bench]
+    fn generic_logarithm_function_value(bencher: Bencher) {
+        let function = get_generic_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(0.00001..=10000.0)
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn generic_logarithm_function_integral(bencher: Bencher) {
+        let function = get_generic_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(0.00001..=10000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn generic_logarithm_function_integral_between(bencher: Bencher) {
+        let function = get_generic_log_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(0.00001..=10000.0),
+                    rng_2.random_range(0.00001..=10000.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
     }
 }

@@ -11,11 +11,9 @@
 //! - **Range**: {c}
 
 use serde::{Serialize, Deserialize};
-use bevy::reflect::Reflect;
+/* use bevy::reflect::Reflect; */
 
-use crate::demo::Bullets::ParameterFunctions::{
-    ParameterFunctionCalculation,
-    error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
+use crate::ParameterFunctions::{ParameterFunctionCalculation, error_handling::{ParameterFunctionIntegralError, ParameterFunctionValueError}
 };
 
 /// A constant function that returns the same value for all inputs.
@@ -30,7 +28,7 @@ use crate::demo::Bullets::ParameterFunctions::{
 /// assert_eq!(constant.get_value(100.0).unwrap(), 42.0);
 /// assert_eq!(constant.get_integral(5.0).unwrap(), 210.0); // 42 * 5
 /// ```
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
 pub struct ConstantFunction {
     /// The constant value returned by this function.
     value: f32,
@@ -132,6 +130,14 @@ impl ParameterFunctionCalculation for ConstantFunction {
     }
 }
 
+
+//  _____  _____  ____  _____
+// |_   _|| ____|/ ___||_   _|
+//   | |  |  _|  \___ \  | |
+//   | |  | |___  ___) | | |
+//   |_|  |_____||____/  |_|
+// ---------------------------
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,4 +192,66 @@ mod tests {
         let c = ConstantFunction::new(3.0);
         assert!(c.get_integral(f32::INFINITY).is_err());
     }
+}
+
+
+
+//  ____   _____  _   _   ____  _   _  __  __     _     ____   _  __ ____
+// | __ ) | ____|| \ | | / ___|| | | ||  \/  |   / \   |  _ \ | |/ // ___|
+// |  _ \ |  _|  |  \| || |    | |_| || |\/| |  / _ \  | |_) || ' / \___ \
+// | |_) || |___ | |\  || |___ |  _  || |  | | / ___ \ |  _ < | . \  ___) |
+// |____/ |_____||_| \_| \____||_| |_||_|  |_|/_/   \_\|_| \_\|_|\_\|____/
+// -----------------------------------------------------------------------
+#[cfg(feature = "benchmarking")]
+mod benchmarks {
+    use super::*;
+    use divan::Bencher;
+    use rand::Rng;
+
+    fn get_random_function() -> ConstantFunction {
+        let mut rng = rand::rng();
+        let value = rng.random_range(-10_000.0..=10_000.0);
+        ConstantFunction::new(value)
+    }
+
+    #[divan::bench]
+    fn constant_function_value(bencher: Bencher) {
+        let function = get_random_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| {
+                function.get_value(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn constant_function_integral(bencher: Bencher) {
+        let function = get_random_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| {
+                function.get_integral(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn constant_function_integral_beetween(bencher: Bencher) {
+        let function = get_random_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (rng_1.random_range(-1_000.0..=1_000.0), rng_2.random_range(-1_000.0..=1_000.0))
+
+            })
+            .bench_values(|x| {
+                function.get_integral_between(x.0, x.1).unwrap()
+            });
+        }
 }

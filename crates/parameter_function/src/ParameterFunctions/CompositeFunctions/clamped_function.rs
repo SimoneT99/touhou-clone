@@ -24,9 +24,9 @@
 //! 3. Right constant region: f(right_bound) × width
 
 use serde::{Serialize, Deserialize};
-use bevy::reflect::Reflect;
+/* use bevy::reflect::Reflect; */
 
-use crate::demo::Bullets::ParameterFunctions::{ParameterFunction, ParameterFunctionCalculation, error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}};
+use crate::ParameterFunctions::{ParameterFunction, ParameterFunctionCalculation, error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}};
 
 /// A clamped function that restricts an inner function to a bounded interval.
 ///
@@ -55,10 +55,10 @@ use crate::demo::Bullets::ParameterFunctions::{ParameterFunction, ParameterFunct
 /// - Limiting the range of motion for game objects
 /// - Creating plateau effects in parameter curves
 /// - Preventing extreme values in physical simulations
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
 pub struct ClampedFunctionData {
     /// The inner parameter function to be clamped
-    #[reflect(ignore)]
+    /* #[reflect(ignore)] */
     function : Box<ParameterFunction>,
 
     /// The lower bound of the clamping interval
@@ -221,10 +221,10 @@ impl ParameterFunctionCalculation for ClampedFunctionData {
 mod tests {
 
     use super::*;
-    use crate::demo::Bullets::ParameterFunctions::BaseFunctions::{BaseFunction, PolinomialFunction};
+    use crate::ParameterFunctions::BaseFunctions::{BaseFunction, PolinomialFunction};
 
     fn create_base_function() -> ParameterFunction {
-        // f(x) = 2x + 1
+        // f(x) = x
         ParameterFunction::BASE_FUNCTION(
             BaseFunction::Polinomial(
                 PolinomialFunction::new(1).unwrap() //should not cause errors
@@ -233,7 +233,7 @@ mod tests {
     }
 
     fn create_test_function() -> ClampedFunctionData {
-        // f(x) = 2x + 1, clamped to [-1, 1]
+        // f(x) = x, clamped to [-1, 1]
         ClampedFunctionData::new(
             create_base_function(),
             -1.0,
@@ -308,10 +308,11 @@ mod tests {
         let f = create_test_function();
         // Should include constant area from -2 to -1, then integral from -1 to 0
         let val = f.get_integral(-2.0).unwrap();
-        // f(-1) * (-1 - (-2)) = -1 * 1 = -1
-        // Integral from -1 to 0: [x² + x] from -1 to 0 = 0 - (1 - 1) = 0
-        // Total: -1 + 0 = -1
-        assert!((val - (-1.0)).abs() < 1e-5);
+        // f(x) = x
+        // Integral from -1 to 0: [1/2 * x²] from -1 to 0 = 0 - (1/2) = -0.5
+        // Integral from -2 to -1: -1 * (-1 - (-2)) = -1 * 1 = -1
+        // Total: -0.5 + (-1) = -1.5
+        assert!((val - (1.5)).abs() < 1e-5);
     }
 
     #[test]
@@ -376,3 +377,110 @@ mod tests {
     }
 }
 
+
+//  ____   _____  _   _   ____  _   _  __  __     _     ____   _  __ ____
+// | __ ) | ____|| \ | | / ___|| | | ||  \/  |   / \   |  _ \ | |/ // ___|
+// |  _ \ |  _|  |  \| || |    | |_| || |\/| |  / _ \  | |_) || ' / \___ \
+// | |_) || |___ | |\  || |___ |  _  || |  | | / ___ \ |  _ < | . \  ___) |
+// |____/ |_____||_| \_| \____||_| |_||_|  |_|/_/   \_\|_| \_\|_|\_\|____/
+// -----------------------------------------------------------------------
+#[cfg(feature = "benchmarking")]
+mod benchmarks {
+    use super::*;
+    use divan::Bencher;
+    use rand::Rng;
+    use crate::ParameterFunctions::BaseFunctions::PolinomialFunction;
+    use crate::ParameterFunctions::BaseFunctions::BaseFunction;
+
+    fn get_baseline_function() -> BaseFunction {
+        BaseFunction::Polinomial(PolinomialFunction::new(2).unwrap())
+    }
+
+    fn get_clamped_function() -> ClampedFunctionData {
+        ClampedFunctionData::new(
+            ParameterFunction::BASE_FUNCTION(get_baseline_function()),
+            -50.0,
+            100.0,
+        ).unwrap()
+    }
+
+    //baseline function benchmarks
+    #[divan::bench]
+    fn baseline_value(bencher: Bencher) {
+        let function = get_baseline_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn baseline_integral(bencher: Bencher) {
+        let function = get_baseline_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn baseline_integral_between(bencher: Bencher) {
+        let function = get_baseline_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(-1_000.0..=1_000.0),
+                    rng_2.random_range(-1_000.0..=1_000.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //clamped function benchmarks
+    #[divan::bench]
+    fn clamped_function_value(bencher: Bencher) {
+        let function = get_clamped_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| {
+                function.get_value(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn clamped_function_integral(bencher: Bencher) {
+        let function = get_clamped_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| {
+                function.get_integral(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn clamped_function_integral_between(bencher: Bencher) {
+        let function = get_clamped_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (rng_1.random_range(-1_000.0..=1_000.0), rng_2.random_range(-1_000.0..=1_000.0))
+
+            })
+            .bench_values(|x| {
+                function.get_integral_between(x.0, x.1).unwrap()
+            });
+        }
+}

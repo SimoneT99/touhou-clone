@@ -22,7 +22,7 @@
 //! let value = constant.get_value(10.0).unwrap(); // Returns 5.0
 //! ```
 
-use bevy::reflect::Reflect;
+/* use bevy::reflect::Reflect; */
 use serde::{Serialize, Deserialize};
 
 mod polinomial_function;
@@ -46,7 +46,7 @@ pub use constant_function::*;
 mod parametric_function;
 pub use parametric_function::*;
 
-use crate::demo::Bullets::ParameterFunctions::{
+use crate::ParameterFunctions::{
     ParameterFunctionCalculation,
     error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
 };
@@ -68,7 +68,7 @@ use crate::demo::Bullets::ParameterFunctions::{
 /// let linear = BaseFunction::Polinomial(PolinomialFunction::linear(2.0, 3.0));
 /// let constant = BaseFunction::Constant(ConstantFunction::new(42.0));
 /// ```
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
 pub enum BaseFunction{
     /// A constant function that returns the same value for all inputs.
     Constant(ConstantFunction),

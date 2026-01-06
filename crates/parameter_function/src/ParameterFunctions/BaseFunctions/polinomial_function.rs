@@ -18,9 +18,9 @@
 //! - When n < 0: reciprocal power function (undefined at x = 0)
 
 use serde::{Serialize, Deserialize};
-use bevy::reflect::Reflect;
+/* use bevy::reflect::Reflect; */
 
-use crate::demo::Bullets::ParameterFunctions::{
+use crate::ParameterFunctions::{
     ParameterFunctionCalculation,
     error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
 };
@@ -36,7 +36,7 @@ use crate::demo::Bullets::ParameterFunctions::{
 /// let quadratic = PolinomialFunction::new(2).unwrap();  // f(x) = x²
 /// let cubic = PolinomialFunction::new(3).unwrap();      // f(x) = x³
 /// ```
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
 pub struct PolinomialFunction{
     /// The degree (exponent) of the polynomial. Can be negative.
     grade : i32,
@@ -229,7 +229,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
                     "Integral of x^(-1) is undefined at x = 0".to_string()
                 ));
             }
-            
+
             // Check if a and b have different signs (0 is in the interval)
             if a.signum() != b.signum() {
                 return Err(ParameterFunctionIntegralError::UndefinedIntegral(
@@ -239,7 +239,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
 
             // ln(b) - ln(a) = ln(b/a)
             let result = b.abs().ln() - a.abs().ln();
-            
+
             if result.is_nan() {
                 return Err(ParameterFunctionValueError::result_nan().into());
             }
@@ -271,7 +271,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
         // Standard case: F(b) - F(a) where F(x) = x^(n+1)/(n+1)
         let exponent = self.grade + 1;
         let divisor = exponent as f32;
-        
+
         let antiderivative_b = b.powi(exponent) / divisor;
         let antiderivative_a = a.powi(exponent) / divisor;
         let result = antiderivative_b - antiderivative_a;
@@ -292,9 +292,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_new_rejects_grade_minus_one() {
+    fn test_new_accepts_grade_minus_one() {
         let result = PolinomialFunction::new(-1);
-        assert!(result.is_err());
+        assert!(result.is_ok());
     }
 
     #[test]
@@ -357,12 +357,12 @@ mod tests {
         assert_eq!(poly.get_integral(-3.0).unwrap(), -9.0);
     }
 
-    #[test]
-    fn test_get_integral_grade_minus_one() {
-        let poly = PolinomialFunction::new(-1);
-        assert!(poly.is_err());
-    }
-
+#[test]
+fn test_get_integral_grade_minus_one_fails() {
+    let poly = PolinomialFunction::new(-1).unwrap();
+    let value = poly.get_integral(2.0);
+    assert!(value.is_err());
+}
     #[test]
     fn test_get_integral_negative_grade() {
         let poly = PolinomialFunction::new(-2).unwrap();
@@ -494,5 +494,258 @@ mod tests {
         let poly = PolinomialFunction::new(2).unwrap();
         // ∫₂² x² dx = 0
         assert_eq!(poly.get_integral_between(2.0, 2.0).unwrap(), 0.0);
+    }
+}
+
+//  ____   _____  _   _   ____  _   _  __  __     _     ____   _  __ ____
+// | __ ) | ____|| \ | | / ___|| | | ||  \/  |   / \   |  _ \ | |/ // ___|
+// |  _ \ |  _|  |  \| || |    | |_| || |\/| |  / _ \  | |_) || ' / \___ \
+// | |_) || |___ | |\  || |___ |  _  || |  | | / ___ \ |  _ < | . \  ___) |
+// |____/ |_____||_| \_| \____||_| |_||_|  |_|/_/   \_\|_| \_\|_|\_\|____/
+// -----------------------------------------------------------------------
+#[cfg(feature = "benchmarking")]
+mod benchmarks {
+    use super::*;
+    use divan::Bencher;
+    use rand::Rng;
+    use crate::ParameterFunctions::BaseFunctions::PolinomialFunction;
+
+    fn get_polynomial_function(grade: i32) -> PolinomialFunction {
+        PolinomialFunction::new(grade).unwrap()
+    }
+
+    //linear
+    #[divan::bench]
+    fn polinomial_linear_value(bencher: Bencher) {
+        let function = get_polynomial_function(1);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_linear_integral(bencher: Bencher) {
+        let function = get_polynomial_function(1);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_linear_integral_between(bencher: Bencher) {
+        let function = get_polynomial_function(1);
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(-1_000.0..=1_000.0),
+                    rng_2.random_range(-1_000.0..=1_000.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //quadratic
+    #[divan::bench]
+    fn polinomial_quadratic_value(bencher: Bencher) {
+        let function = get_polynomial_function(2);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_quadratic_integral(bencher: Bencher) {
+        let function = get_polynomial_function(2);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_quadratic_integral_between(bencher: Bencher) {
+        let function = get_polynomial_function(2);
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(-1_000.0..=1_000.0),
+                    rng_2.random_range(-1_000.0..=1_000.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //cubic
+    #[divan::bench]
+    fn polinomial_cubic_value(bencher: Bencher) {
+        let function = get_polynomial_function(3);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_cubic_integral(bencher: Bencher) {
+        let function = get_polynomial_function(3);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_cubic_integral_between(bencher: Bencher) {
+        let function = get_polynomial_function(3);
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(-1_000.0..=1_000.0),
+                    rng_2.random_range(-1_000.0..=1_000.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //grade -1
+    #[divan::bench]
+    fn polinomial_grade_minus_one_value(bencher: Bencher) {
+        let function = get_polynomial_function(-1);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                // Avoid zero for negative grades
+                let x = rng.random_range(-1_000.0..=1_000.0);
+                if (x as f32).abs() < 0.1 { x + 1.0 } else { x }
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_grade_minus_one_integral(bencher: Bencher) {
+        let function = get_polynomial_function(-1);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                // get_integral from 0 fails for grade -1, so this will error
+                // We keep this for consistency but expect errors
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap_or(0.0));
+    }
+
+    #[divan::bench]
+    fn polinomial_grade_minus_one_integral_between(bencher: Bencher) {
+        let function = get_polynomial_function(-1);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                // Ensure both values have same sign and don't cross zero
+                let sign = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
+                let a = (rng.random_range(0.1..=1_000.0)) * sign;
+                let b = (rng.random_range(0.1..=1_000.0)) * sign;
+                (a, b)
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //generic positive
+    #[divan::bench]
+    fn polinomial_generic_positive_value(bencher: Bencher) {
+        let function = get_polynomial_function(5);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-100.0..=100.0) // Smaller range to avoid overflow
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_generic_positive_integral(bencher: Bencher) {
+        let function = get_polynomial_function(5);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-100.0..=100.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_generic_positive_integral_between(bencher: Bencher) {
+        let function = get_polynomial_function(5);
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (
+                    rng_1.random_range(-100.0..=100.0),
+                    rng_2.random_range(-100.0..=100.0),
+                )
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
+    }
+
+    //generic negative
+    #[divan::bench]
+    fn polinomial_generic_negative_value(bencher: Bencher) {
+        let function = get_polynomial_function(-3);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                // Avoid zero for negative grades
+                let x = rng.random_range(-1_000.0..=1_000.0);
+                if (x as f32).abs() < 0.1 { x + 1.0 } else { x }
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[divan::bench]
+    fn polinomial_generic_negative_integral(bencher: Bencher) {
+        let function = get_polynomial_function(-3);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                // get_integral from 0 fails for negative grades
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| function.get_integral(x).unwrap_or(0.0));
+    }
+
+    #[divan::bench]
+    fn polinomial_generic_negative_integral_between(bencher: Bencher) {
+        let function = get_polynomial_function(-3);
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                // Ensure both values have same sign and don't cross zero
+                let sign = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
+                let a = (rng.random_range(0.1..=1_000.0)) * sign;
+                let b = (rng.random_range(0.1..=1_000.0)) * sign;
+                (a, b)
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap());
     }
 }

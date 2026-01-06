@@ -18,8 +18,8 @@
 //! - When b = 1, the function is constant f(x) = 1
 
 use serde::{Deserialize, Serialize};
-use bevy::reflect::Reflect;
-use crate::demo::Bullets::ParameterFunctions::{
+/* use bevy::reflect::Reflect; */
+use crate::ParameterFunctions::{
     ParameterFunctionCalculation,
     error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
 };
@@ -36,7 +36,7 @@ use crate::demo::Bullets::ParameterFunctions::{
 ///
 /// let natural = ExponentialFunction::default(); // base = e
 /// ```
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
 pub struct ExponentialFunction {
     /// The base of the exponential function. Must be positive.
     base: f32,
@@ -185,6 +185,13 @@ impl ParameterFunctionCalculation for ExponentialFunction {
     }
 }
 
+//  _____  _____  ____  _____
+// |_   _|| ____|/ ___||_   _|
+//   | |  |  _|  \___ \  | |
+//   | |  | |___  ___) | | |
+//   |_|  |_____||____/  |_|
+// ---------------------------
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,4 +275,66 @@ mod tests {
         let exp = ExponentialFunction::new(2.0).unwrap();
         assert!(exp.get_integral(f32::INFINITY).is_err());
     }
+}
+
+
+
+//  ____   _____  _   _   ____  _   _  __  __     _     ____   _  __ ____
+// | __ ) | ____|| \ | | / ___|| | | ||  \/  |   / \   |  _ \ | |/ // ___|
+// |  _ \ |  _|  |  \| || |    | |_| || |\/| |  / _ \  | |_) || ' / \___ \
+// | |_) || |___ | |\  || |___ |  _  || |  | | / ___ \ |  _ < | . \  ___) |
+// |____/ |_____||_| \_| \____||_| |_||_|  |_|/_/   \_\|_| \_\|_|\_\|____/
+// -----------------------------------------------------------------------
+#[cfg(feature = "benchmarking")]
+mod benchmarks {
+    use std::f32::consts::E;
+    use super::*;
+    use divan::Bencher;
+    use rand::Rng;
+
+    fn get_function() -> ExponentialFunction {
+        let mut rng = rand::rng();
+        ExponentialFunction::new(E).unwrap()
+    }
+
+    #[divan::bench]
+    fn generic_exponential_function_value(bencher: Bencher) {
+        let function = get_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-10.0..=10.0)
+            })
+            .bench_values(|x| {
+                function.get_value(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn generic_exponential_function_integral(bencher: Bencher) {
+        let function = get_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-10.0..=10.0)
+            })
+            .bench_values(|x| {
+                function.get_integral(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn generic_exponential_function_integral_between(bencher: Bencher) {
+        let function = get_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (rng_1.random_range(-10.0..=10.0), rng_2.random_range(-10.0..=10.0))
+
+            })
+            .bench_values(|x| {
+                function.get_integral_between(x.0, x.1).unwrap()
+            });
+        }
 }

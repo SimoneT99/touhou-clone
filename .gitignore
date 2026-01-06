@@ -5,3 +5,6 @@
 
 # trashbin
 .src/trashbin/*
+
+# crates
+crates/parameter_function/target/*

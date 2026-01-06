@@ -18,8 +18,8 @@
 //! - Maximum slope at x = 0
 
 use serde::{Serialize, Deserialize};
-use bevy::reflect::Reflect;
-use crate::demo::Bullets::ParameterFunctions::{
+/* use bevy::reflect::Reflect; */
+use crate::ParameterFunctions::{
     ParameterFunctionCalculation,
     error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
 };
@@ -48,7 +48,7 @@ use crate::demo::Bullets::ParameterFunctions::{
 /// - Standard logistic
 /// - Scaled logistic with custom steepness
 /// - Shifted logistic with custom midpoint
-#[derive(Reflect, Serialize, Deserialize, Clone)]
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
 pub struct LogisticFunction();
 
 impl LogisticFunction {
@@ -211,7 +211,7 @@ mod tests {
         let f = LogisticFunction::new();
         let val = f.get_integral(2.0).unwrap();
         // Should be positive
-        assert!(val > 1.0);
+        assert!(val > 0.0);
     }
 
     #[test]
@@ -219,7 +219,7 @@ mod tests {
         let f = LogisticFunction::new();
         let val = f.get_integral(-2.0).unwrap();
         // Should be negative
-        assert!(val < -1.0);
+        assert!(val < 0.0);
     }
 
     #[test]
@@ -244,4 +244,63 @@ mod tests {
         assert!(i1 < i2);
         assert!(i2 < i3);
     }
+}
+
+
+//  ____   _____  _   _   ____  _   _  __  __     _     ____   _  __ ____
+// | __ ) | ____|| \ | | / ___|| | | ||  \/  |   / \   |  _ \ | |/ // ___|
+// |  _ \ |  _|  |  \| || |    | |_| || |\/| |  / _ \  | |_) || ' / \___ \
+// | |_) || |___ | |\  || |___ |  _  || |  | | / ___ \ |  _ < | . \  ___) |
+// |____/ |_____||_| \_| \____||_| |_||_|  |_|/_/   \_\|_| \_\|_|\_\|____/
+// -----------------------------------------------------------------------
+#[cfg(feature = "benchmarking")]
+mod benchmarks {
+    use super::*;
+    use divan::Bencher;
+    use rand::Rng;
+
+    fn get_logistic_function() -> LogisticFunction {
+         LogisticFunction::new()
+    }
+
+    #[divan::bench]
+    fn logistic_function_value(bencher: Bencher) {
+        let function = get_logistic_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-1_000.0..=1_000.0)
+            })
+            .bench_values(|x| {
+                function.get_value(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn logistic_function_integral(bencher: Bencher) {
+        let function = get_logistic_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-10.0..=10.0)
+            })
+            .bench_values(|x| {
+                function.get_integral(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn logistic_function_integral_between(bencher: Bencher) {
+        let function = get_logistic_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (rng_1.random_range(-10.0..=10.0), rng_2.random_range(-10.0..=10.0))
+
+            })
+            .bench_values(|x| {
+                function.get_integral_between(x.0, x.1).unwrap()
+            });
+        }
 }

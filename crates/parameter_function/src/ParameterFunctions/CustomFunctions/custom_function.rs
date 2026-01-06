@@ -25,10 +25,9 @@
 
 use serde::{Serialize, Deserialize};
 use serde::*;
-use bevy::reflect::Reflect;
-use bevy::prelude::ReflectDefault;
-
-use crate::demo::Bullets::ParameterFunctions::{ParameterFunctionCalculation, error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}};
+/* use bevy::reflect::Reflect;
+use bevy::prelude::ReflectDefault; */
+use crate::ParameterFunctions::{ParameterFunctionCalculation, error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}};
 
 /// A custom function using function pointers for value and integral calculations.
 ///
@@ -57,17 +56,17 @@ use crate::demo::Bullets::ParameterFunctions::{ParameterFunctionCalculation, err
 /// - Quick prototyping with custom mathematical functions
 /// - One-off special functions not covered by standard implementations
 /// - Testing and experimentation
-#[derive(Reflect, Serialize, Clone)]
-#[reflect(Default)]
+#[derive(/* Reflect, */ Serialize, Clone)]
+/* #[reflect(Default)] */
 pub struct CustomFunctionData{
     /// Function pointer for computing f(x)
     #[serde(skip)]
-    #[reflect(ignore)]
+    /* #[reflect(ignore)] */
     value_function : fn(f32) -> f32,
 
     /// Function pointer for computing ∫₀ˣ f(t) dt
     #[serde(skip)]
-    #[reflect(ignore)]
+    /* #[reflect(ignore)] */
     integral_function : fn(f32) -> f32,
 }
 
