@@ -1,0 +1,35 @@
+# Parameter function crate
+This crate enables dynamic parameters calculated analytically.
+For any constructed function, it is possible to calculate:
+- The value of the function at a given point
+- The integral of the function at that point
+
+Features:
+- Abstraction over basic functions and transformations
+- Multiple base functions (polynomial, trigonometric, etc.)
+- Scaling and shifting operators
+- Clamping support
+- Dynamic extension via trait objects (*beta feature*)
+- Serialization and deserialization with Serde [^1]
+- Built-in error handling
+
+[^1]: Only for supported functions (all except dynamic ones)
+
+## Quality of Life
+- Benchmarks: run with **cargo bench --features benchmarking**
+
+
+## Use Cases
+- Time-dependent parameters or parameters based on runtime values
+- Runtime switching of function calculation
+
+## Limitations
+- Limited to `f32` data
+- Reflection not implemented
+
+## Future Plans
+- Extension to `f64`
+- Reflection support for Bevy
+- Optimization
+- Additional functions
+- Support for derivatives
