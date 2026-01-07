@@ -292,14 +292,112 @@ mod benchmarks {
     use divan::Bencher;
     use rand::Rng;
 
-    fn get_function() -> ExponentialFunction {
+    fn get_generic_exponential_function() -> ExponentialFunction {
         let mut rng = rand::rng();
+        loop {
+            let value = rng.random_range(0.1..=5.0); // evita 0 e 1
+            if ((value - 1.0) as f32).abs() > f32::EPSILON
+            {
+                return ExponentialFunction::new(value).unwrap();
+            }
+        }
+    }
+
+    fn get_natural_exponential_function() -> ExponentialFunction {
         ExponentialFunction::new(E).unwrap()
     }
 
+    fn get_normal_exponential_function() -> ExponentialFunction {
+        ExponentialFunction::new(10.0).unwrap()
+    }
+
+    //natural exponential
+    #[divan::bench]
+    fn natural_exponential_function_value(bencher: Bencher) {
+        let function = get_natural_exponential_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-10.0..=10.0)
+            })
+            .bench_values(|x| {
+                function.get_value(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn natural_exponential_function_integral(bencher: Bencher) {
+        let function = get_natural_exponential_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-10.0..=10.0)
+            })
+            .bench_values(|x| {
+                function.get_integral(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn natural_exponential_function_integral_between(bencher: Bencher) {
+        let function = get_natural_exponential_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (rng_1.random_range(-10.0..=10.0), rng_2.random_range(-10.0..=10.0))
+
+            })
+            .bench_values(|x| {
+                function.get_integral_between(x.0, x.1).unwrap()
+            });
+        }
+    //decimal exponential
+    #[divan::bench]
+    fn normal_exponential_function_value(bencher: Bencher) {
+        let function = get_normal_exponential_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-10.0..=10.0)
+            })
+            .bench_values(|x| {
+                function.get_value(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn normal_exponential_function_integral(bencher: Bencher) {
+        let function = get_normal_exponential_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(-10.0..=10.0)
+            })
+            .bench_values(|x| {
+                function.get_integral(x).unwrap()
+            });
+        }
+
+    #[divan::bench]
+    fn normal_exponential_function_integral_between(bencher: Bencher) {
+        let function = get_normal_exponential_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng_1 = rand::rng();
+                let mut rng_2 = rand::rng();
+                (rng_1.random_range(-10.0..=10.0), rng_2.random_range(-10.0..=10.0))
+
+            })
+            .bench_values(|x| {
+                function.get_integral_between(x.0, x.1).unwrap()
+            });
+        }
+
+    //generic exponential
     #[divan::bench]
     fn generic_exponential_function_value(bencher: Bencher) {
-        let function = get_function();
+        let function = get_generic_exponential_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -312,7 +410,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn generic_exponential_function_integral(bencher: Bencher) {
-        let function = get_function();
+        let function = get_generic_exponential_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -325,7 +423,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn generic_exponential_function_integral_between(bencher: Bencher) {
-        let function = get_function();
+        let function = get_generic_exponential_function();
         bencher
             .with_inputs(|| {
                 let mut rng_1 = rand::rng();

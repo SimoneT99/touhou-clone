@@ -13,6 +13,23 @@ rand = { version = "0.9.2", optional = true }
 name = "mod"
 harness = false
 
+[[bin]]
+name = "bench_runner"
+path = "benches/mod.rs"
+required-features = ["benchmarking"]
+
 [features]
 benchmarking = ["divan", "rand"]
 optimized_for_memory = []
+
+[profile.bench-slow]
+inherits = "release"
+opt-level = 1  # Invece di 3
+codegen-units = 16  # Invece di 1
+lto = false
+
+[profile.bench-fast]
+inherits = "release"
+opt-level = 3  # Invece di 3
+codegen-units = 1  # Invece di 1
+lto = true

@@ -62,4 +62,37 @@ mod math_baselines {
             })
             .bench_values(|(a, b)| a / b);
     }
+
+    #[divan::bench]
+    fn power_benchmark(bencher: divan::Bencher) {
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                (
+                    rng.random_range(0.0..10.0) as f32,
+                    rng.random_range(0.0..5.0) as f32,
+                )
+            })
+            .bench_values(|(base, exponent)| base.powf(exponent));
+    }
+
+    #[divan::bench]
+    fn sqrt_benchmark(bencher: divan::Bencher) {
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(0.0..1000.0) as f32
+            })
+            .bench_values(|value| value.sqrt());
+    }
+
+    #[divan::bench]
+    fn log_benchmark(bencher: divan::Bencher) {
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::rng();
+                rng.random_range(1.0..1000.0) as f32 // avoid log(0)
+            })
+            .bench_values(|value| value.ln());
+    }
 }
