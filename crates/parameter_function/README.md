@@ -12,6 +12,8 @@ Features:
 - Dynamic extension via trait objects (*beta feature*)
 - Serialization and deserialization with Serde [^1]
 - Built-in error handling
+- Support for both f32 and f64 data types
+- Feature to disable input validation (to boost performance)
 
 [^1]: Only for supported functions (all except dynamic ones)
 
@@ -24,12 +26,15 @@ Features:
 - Runtime switching of function calculation
 
 ## Limitations
-- Limited to `f32` data
 - Reflection not implemented
 
 ## Future Plans
-- Extension to `f64`
 - Reflection support for Bevy
 - Optimization
 - Additional functions
 - Support for derivatives
+
+## Benchmark
+To run the benchmark:
+- f32: *cargo bench --features benchmarking*
+- f64: *cargo bench --features benchmarking,f64*
