@@ -17,6 +17,7 @@
 //! - When 0 < b < 1, represents exponential decay
 //! - When b = 1, the function is constant f(x) = 1
 
+use num::Float;
 use serde::{Deserialize, Serialize};
 /* use bevy::reflect::Reflect; */
 use crate::ParameterFunctions::{
@@ -37,12 +38,12 @@ use crate::ParameterFunctions::{
 /// let natural = ExponentialFunction::default(); // base = e
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub struct ExponentialFunction {
+pub struct ExponentialFunction<T: Float> {
     /// The base of the exponential function. Must be positive.
-    base: f32,
+    base: T,
 }
 
-impl ExponentialFunction {
+impl<T: Float> ExponentialFunction<T> {
     /// Creates a new exponential function with the specified base.
     ///
     /// # Arguments
@@ -67,7 +68,7 @@ impl ExponentialFunction {
     /// assert!(ExponentialFunction::new(0.0).is_err());
     /// assert!(ExponentialFunction::new(-1.0).is_err());
     /// ```
-    pub fn new(base: f32) -> Result<Self, ParameterFunctionValueError> {
+    pub fn new(base: T) -> Result<Self, ParameterFunctionValueError> {
         if base.is_nan() {
             return Err(ParameterFunctionValueError::DomainViolation(
                 "Base cannot be NaN".to_string()
@@ -78,9 +79,9 @@ impl ExponentialFunction {
                 "Base cannot be infinite".to_string()
             ));
         }
-        if base <= 0.0 {
+        if base <= T::zero() {
             return Err(ParameterFunctionValueError::DomainViolation(
-                format!("Base must be greater than 0, got {}", base)
+                format!("Base must be greater than 0, got {}", base.to_f64().unwrap_or(f64::NAN))
             ));
         }
 
@@ -88,15 +89,15 @@ impl ExponentialFunction {
     }
 }
 
-impl Default for ExponentialFunction {
+impl<T: Float> Default for ExponentialFunction<T> {
     fn default() -> Self {
         Self {
-            base: std::f32::consts::E,
+            base: T::from(std::f32::consts::E).unwrap(), // Euler's number, will this work?
         }
     }
 }
 
-impl ParameterFunctionCalculation for ExponentialFunction {
+impl<T: Float> ParameterFunctionCalculation<T> for ExponentialFunction<T> {
     /// Evaluates the exponential function at the given point.
     ///
     /// Computes b^x where b is the base.
@@ -114,7 +115,7 @@ impl ParameterFunctionCalculation for ExponentialFunction {
     /// Returns `ParameterFunctionValueError` if:
     /// - The input `x` is NaN or infinite
     /// - The result is NaN or infinite
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
@@ -155,7 +156,7 @@ impl ParameterFunctionCalculation for ExponentialFunction {
     ///
     /// # Special cases:
     /// - If the base is 1, the integral is defined as x (geometric interpretation)
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
@@ -165,14 +166,14 @@ impl ParameterFunctionCalculation for ExponentialFunction {
 
         let ln_base = self.base.ln();
 
-        if ln_base == 0.0 {
+        if ln_base == T::zero() {
             //technically the integral is undefined for base 1, using the geometric interpretation
             //  we can say the integral is just x
             return Ok(x)
         }
 
-        let integral_coefficient = 1.0 / ln_base;
-        let result = integral_coefficient * (self.base.powf(x) - 1.0);
+        let integral_coefficient = T::one() / ln_base;
+        let result = integral_coefficient * (self.base.powf(x) - T::one());
 
         if result.is_nan() {
             return Err(ParameterFunctionValueError::result_nan().into());
@@ -287,27 +288,50 @@ mod tests {
 // -----------------------------------------------------------------------
 #[cfg(feature = "benchmarking")]
 mod benchmarks {
-    use std::f32::consts::E;
+    use std::f64::consts::E;
     use super::*;
     use divan::Bencher;
     use rand::Rng;
 
-    fn get_generic_exponential_function() -> ExponentialFunction {
-        let mut rng = rand::rng();
+    #[cfg(feature = "f64")]
+    fn get_generic_exponential_function() -> ExponentialFunction<f64> {
+        let mut rng = rand::thread_rng();
         loop {
-            let value = rng.random_range(0.1..=5.0); // evita 0 e 1
-            if ((value - 1.0) as f32).abs() > f32::EPSILON
-            {
+            let value = rng.gen_range(0.1..=5.0); // evita 0 e 1
+            if (value - 1.0).abs() > f64::EPSILON {
                 return ExponentialFunction::new(value).unwrap();
             }
         }
     }
 
-    fn get_natural_exponential_function() -> ExponentialFunction {
+    #[cfg(not(feature = "f64"))]
+    fn get_generic_exponential_function() -> ExponentialFunction<f32> {
+        let mut rng = rand::thread_rng();
+        loop {
+            let value = rng.gen_range(0.1..=5.0); // evita 0 e 1
+            if (value - 1.0).abs() > f32::EPSILON {
+                return ExponentialFunction::new(value).unwrap();
+            }
+        }
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_natural_exponential_function() -> ExponentialFunction<f64> {
         ExponentialFunction::new(E).unwrap()
     }
 
-    fn get_normal_exponential_function() -> ExponentialFunction {
+    #[cfg(not(feature = "f64"))]
+    fn get_natural_exponential_function() -> ExponentialFunction<f32> {
+        ExponentialFunction::new(std::f32::consts::E).unwrap()
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_normal_exponential_function() -> ExponentialFunction<f64> {
+        ExponentialFunction::new(10.0).unwrap()
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_normal_exponential_function() -> ExponentialFunction<f32> {
         ExponentialFunction::new(10.0).unwrap()
     }
 

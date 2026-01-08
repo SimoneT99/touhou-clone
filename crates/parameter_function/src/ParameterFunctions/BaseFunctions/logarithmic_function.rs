@@ -16,6 +16,7 @@
 //! - When b = 10, represents the common logarithm log₁₀(x)
 //! - Undefined for x ≤ 0 and b = 1
 
+use num::Float;
 use serde::{Deserialize, Serialize};
 /* use bevy::reflect::Reflect; */
 use crate::ParameterFunctions::{
@@ -36,12 +37,12 @@ use crate::ParameterFunctions::{
 /// let natural = LogarithmicFunction::default(); // base = e
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub struct LogarithmicFunction {
+pub struct LogarithmicFunction<T: Float> {
     /// The base of the logarithmic function. Must be positive and not equal to 1.
-    base: f32,
+    base: T,
 }
 
-impl LogarithmicFunction {
+impl<T: Float> LogarithmicFunction<T> {
     /// Creates a new logarithmic function with the specified base.
     ///
     /// # Arguments
@@ -67,7 +68,7 @@ impl LogarithmicFunction {
     /// assert!(LogarithmicFunction::new(0.0).is_err());
     /// assert!(LogarithmicFunction::new(1.0).is_err());
     /// ```
-    pub fn new(base: f32) -> Result<Self, ParameterFunctionValueError> {
+    pub fn new(base: T) -> Result<Self, ParameterFunctionValueError> {
         if base.is_nan() {
             return Err(ParameterFunctionValueError::DomainViolation(
                 "Base cannot be NaN".to_string(),
@@ -78,13 +79,13 @@ impl LogarithmicFunction {
                 "Base cannot be infinite".to_string(),
             ));
         }
-        if base <= 0.0 {
+        if base <= T::zero() {
             return Err(ParameterFunctionValueError::DomainViolation(format!(
                 "Base must be greater than 0, got {}",
-                base
+                base.to_f64().unwrap_or(f64::NAN)
             )));
         }
-        if base == 1.0 {
+        if base == T::one() {
             return Err(ParameterFunctionValueError::DomainViolation(
                 "Base cannot be 1 (logarithm would be undefined)".to_string(),
             ));
@@ -94,15 +95,15 @@ impl LogarithmicFunction {
     }
 }
 
-impl Default for LogarithmicFunction {
+impl<T: Float> Default for LogarithmicFunction<T> {
     fn default() -> Self {
         Self {
-            base: std::f32::consts::E,
+            base: T::from(std::f32::consts::E).unwrap(),
         }
     }
 }
 
-impl ParameterFunctionCalculation for LogarithmicFunction {
+impl<T: Float> ParameterFunctionCalculation<T> for LogarithmicFunction<T> {
     /// Evaluates the logarithmic function at the given point.
     ///
     /// Computes log_b(x) where b is the base.
@@ -121,17 +122,17 @@ impl ParameterFunctionCalculation for LogarithmicFunction {
     /// - The input `x` is less than or equal to 0 (logarithm undefined)
     /// - The input `x` is NaN or infinite
     /// - The result is NaN or infinite
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
         if x.is_infinite() {
             return Err(ParameterFunctionValueError::infinite());
         }
-        if x <= 0.0 {
+        if x <= T::zero() {
             return Err(ParameterFunctionValueError::DomainViolation(format!(
                 "Logarithm undefined for x <= 0, got x = {}",
-                x
+                x.to_f64().unwrap_or(f64::NAN)
             )));
         }
 
@@ -169,17 +170,17 @@ impl ParameterFunctionCalculation for LogarithmicFunction {
     /// - The input `x` is less than or equal to 0
     /// - The input `x` is NaN or infinite
     /// - The result is NaN or infinite
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
         if x.is_infinite() {
             return Err(ParameterFunctionValueError::infinite().into());
         }
-        if x <= 0.0 {
+        if x <= T::zero() {
             return Err(ParameterFunctionValueError::DomainViolation(format!(
                 "Integral undefined for x <= 0, got x = {}",
-                x
+                x.to_f64().unwrap_or(f64::NAN)
             ))
             .into());
         }
@@ -312,26 +313,47 @@ mod benchmarks {
     use super::*;
     use divan::Bencher;
     use rand::Rng;
-    use std::f32::consts::E;
+    use std::f64::consts::E;
 
-    fn get_generic_log_function() -> LogarithmicFunction {
-        let mut rng = rand::rng();
+    #[cfg(feature = "f64")]
+    fn get_generic_log_function() -> LogarithmicFunction<f64> {
+        let mut rng = rand::thread_rng();
         loop {
-            let value = rng.random_range(0.1..=20.0); // evita 0 e 1
-            if (value - std::f32::consts::E).abs() > f32::EPSILON
-                && (value - 10.0).abs() > f32::EPSILON
-                && value != 1.0
-            {
+            let value = rng.gen_range(0.1..=20.0); // evita 0 e 1
+            if (value - E).abs() > f64::EPSILON && (value - 10.0).abs() > f64::EPSILON && value != 1.0 {
                 return LogarithmicFunction::new(value).unwrap();
             }
         }
     }
 
-    fn get_natural_log_function() -> LogarithmicFunction {
+    #[cfg(not(feature = "f64"))]
+    fn get_generic_log_function() -> LogarithmicFunction<f32> {
+        let mut rng = rand::thread_rng();
+        loop {
+            let value = rng.gen_range(0.1..=20.0); // evita 0 e 1
+            if (value - std::f32::consts::E).abs() > f32::EPSILON && (value - 10.0).abs() > f32::EPSILON && value != 1.0 {
+                return LogarithmicFunction::new(value).unwrap();
+            }
+        }
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_natural_log_function() -> LogarithmicFunction<f64> {
         LogarithmicFunction::new(E).unwrap()
     }
 
-    fn get_normal_log_function() -> LogarithmicFunction {
+    #[cfg(not(feature = "f64"))]
+    fn get_natural_log_function() -> LogarithmicFunction<f32> {
+        LogarithmicFunction::new(std::f32::consts::E).unwrap()
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_normal_log_function() -> LogarithmicFunction<f64> {
+        LogarithmicFunction::new(10.0).unwrap()
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_normal_log_function() -> LogarithmicFunction<f32> {
         LogarithmicFunction::new(10.0).unwrap()
     }
 

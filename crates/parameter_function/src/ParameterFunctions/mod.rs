@@ -13,6 +13,7 @@
 //! let value = constant.get_value(10.0); // Returns 5.0
 //! ```
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 //use bevy::reflect::Reflect;
 
@@ -45,7 +46,7 @@ use error_handling::*;
 /// - NaN or infinite input values
 /// - Domain violations (e.g., negative values for logarithms)
 /// - Undefined integrals or discontinuities
-pub trait ParameterFunctionCalculation {
+pub trait ParameterFunctionCalculation<T: Float> {
     /// Evaluates the function at the given input `x`.
     ///
     /// # Arguments
@@ -62,7 +63,7 @@ pub trait ParameterFunctionCalculation {
     /// - The input `x` is NaN or infinite
     /// - The input is outside the function's valid domain
     /// - The calculation results in NaN or infinity
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError>;
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError>;
 
     /// Computes the definite integral of the function from 0 to `x`.
     ///
@@ -80,7 +81,7 @@ pub trait ParameterFunctionCalculation {
     /// - The function is not integrable in the interval [0, x]
     /// - The integral has infinite discontinuities
     /// - Value calculation errors occur during integration
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError>;
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError>;
 
     /// Computes the definite integral of the function from `x_start` to `x_end`.
     ///
@@ -102,7 +103,7 @@ pub trait ParameterFunctionCalculation {
     /// Returns `ParameterFunctionIntegralError` if:
     /// - The integral is undefined at `x_start` or `x_end`
     /// - The function has discontinuities in the interval [x_start, x_end]
-    fn get_integral_between(&self, x_start: f32, x_end: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral_between(&self, x_start: T, x_end: T) -> Result<T, ParameterFunctionIntegralError> {
         Ok(self.get_integral(x_end)? - self.get_integral(x_start)?)
     }
 }
@@ -120,32 +121,32 @@ pub trait ParameterFunctionCalculation {
 /// * `CUSTOM` - User-defined functions with first order functions as parameters.
 /// * `CUSTOM_DYN` - User-defined functions using trait objects (ParameterFunctionCalculation).
 #[derive(/* Reflect,  */Serialize, Deserialize, Clone)]
-pub enum ParameterFunction {
+pub enum ParameterFunction<T : Float> {
     /// Basic mathematical functions (constant, linear, polynomial, etc.).
-    BASE_FUNCTION(BaseFunction),
+    BASE_FUNCTION(BaseFunction<T>),
 
     /// Parametric functions for function transformation.
-    PARAMETRIC_FUNCTION(ParametricFunction),
+    PARAMETRIC_FUNCTION(ParametricFunction<T>),
 
     /// Function wrapper that clamps input values to a specific range.
     ///
     /// Note: May have performance implications - consider profiling in hot paths.
-    CLAMPED_FUNCTION(ClampedFunctionData),
+    CLAMPED_FUNCTION(ClampedFunctionData<T>),
 
     /// Custom function with first order functions as parameters.
-    CUSTOM(CustomFunctionData),
+    CUSTOM(CustomFunctionData<T>),
 
     /// Custom function trait objects (ParameterFunctionCalculation).
-    CUSTOM_DYN(CustomDynFunctionData),
+    CUSTOM_DYN //(CustomDynFunctionData<T>), FIXME: Suport issue
 }
 
-impl Default for ParameterFunction {
+impl<T : Float> Default for ParameterFunction<T> {
     fn default() -> Self {
         ParameterFunction::BASE_FUNCTION(BaseFunction::default())
     }
 }
 
-impl ParameterFunction {
+impl<T: Float> ParameterFunction<T> {
     /// Creates a constant function that always returns the same value.
     ///
     /// # Arguments
@@ -158,29 +159,29 @@ impl ParameterFunction {
     /// let f = ParameterFunction::from_constant(42.0);
     /// assert_eq!(f.get_value(100.0).unwrap(), 42.0);
     /// ```
-    pub fn from_constant(value: f32) -> Self {
+    pub fn from_constant(value: T) -> Self {
         ParameterFunction::BASE_FUNCTION(BaseFunction::Constant(ConstantFunction::new(value)))
     }
 }
 
-impl ParameterFunctionCalculation for ParameterFunction {
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+impl<T: Float> ParameterFunctionCalculation<T> for ParameterFunction<T> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         match self {
             ParameterFunction::BASE_FUNCTION(data) => data.get_value(x),
             ParameterFunction::PARAMETRIC_FUNCTION(data) => data.get_value(x),
             ParameterFunction::CLAMPED_FUNCTION(data) => data.get_value(x),
             ParameterFunction::CUSTOM(data) => data.get_value(x),
-            ParameterFunction::CUSTOM_DYN(data) => data.get_value(x),
+            ParameterFunction::CUSTOM_DYN => panic!("CustomDynFunction is not yet supported"), //data.get_value(x),
         }
     }
 
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         match self {
             ParameterFunction::BASE_FUNCTION(data) => data.get_integral(x),
             ParameterFunction::PARAMETRIC_FUNCTION(data) => data.get_integral(x),
             ParameterFunction::CLAMPED_FUNCTION(data) => data.get_integral(x),
             ParameterFunction::CUSTOM(data) => data.get_integral(x),
-            ParameterFunction::CUSTOM_DYN(data) => data.get_integral(x),
+            ParameterFunction::CUSTOM_DYN => panic!("CustomDynFunction is not yet supported"), //data.get_integral(x),
         }
     }
 }

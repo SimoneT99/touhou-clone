@@ -23,6 +23,7 @@
 //! 2. Middle region: ∫ f(t) dt over the clamped interval
 //! 3. Right constant region: f(right_bound) × width
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 /* use bevy::reflect::Reflect; */
 
@@ -56,29 +57,28 @@ use crate::ParameterFunctions::{ParameterFunction, ParameterFunctionCalculation,
 /// - Creating plateau effects in parameter curves
 /// - Preventing extreme values in physical simulations
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub struct ClampedFunctionData {
+pub struct ClampedFunctionData<T: Float> {
     /// The inner parameter function to be clamped
     /* #[reflect(ignore)] */
-    function : Box<ParameterFunction>,
+    function : Box<ParameterFunction<T>>,
 
     /// The lower bound of the clamping interval
-    left_bound : f32,
+    left_bound : T,
 
     /// The upper bound of the clamping interval
-    right_bound : f32,
+    right_bound : T,
+    #[cfg(not(feature = "optimized_for_memory"))]
+    _clamped_zero_integral_cache : Option<T>,
 
     #[cfg(not(feature = "optimized_for_memory"))]
-    _clamped_zero_integral_cache : Option<f32>,
+    _left_value_cache : Option<T>,
 
     #[cfg(not(feature = "optimized_for_memory"))]
-    _left_value_cache : Option<f32>,
-
-    #[cfg(not(feature = "optimized_for_memory"))]
-    _right_value_cache : Option<f32>,
+    _right_value_cache : Option<T>,
 }
 
 
-impl ClampedFunctionData {
+impl<T: Float> ClampedFunctionData<T> {
     /// Creates a new clamped function with the specified bounds.
     ///
     /// # Arguments
@@ -105,7 +105,7 @@ impl ClampedFunctionData {
     /// let clamped = ClampedFunctionData::new(f, -10.0, 10.0).unwrap();
     /// assert!(ClampedFunctionData::new(f, 10.0, -10.0).is_err());
     /// ```
-    pub fn new(function: ParameterFunction, left_bound: f32, right_bound: f32) -> Result<Self, ParameterFunctionValueError> {
+    pub fn new(function: ParameterFunction<T>, left_bound: T, right_bound: T) -> Result<Self, ParameterFunctionValueError> {
         if left_bound.is_nan() {
             return Err(ParameterFunctionValueError::DomainViolation(
                 "Left bound cannot be NaN".to_string()
@@ -128,13 +128,13 @@ impl ClampedFunctionData {
         }
         if left_bound > right_bound {
             return Err(ParameterFunctionValueError::DomainViolation(
-                format!("Left bound must be less than or equal to right bound, got left={}, right={}", left_bound, right_bound)
+                format!("Left bound must be less than or equal to right bound, got left={}, right={}", left_bound.to_f64().unwrap_or(f64::NAN), right_bound.to_f64().unwrap_or(f64::NAN))
             ));
         }
 
         #[cfg(not(feature = "optimized_for_memory"))]
         let _clamped_zero_integral_cache = function.get_integral(
-            f32::clamp(0.0, left_bound, right_bound)
+            T::clamp(T::zero(), left_bound, right_bound)
         ).ok();
 
         #[cfg(not(feature = "optimized_for_memory"))]
@@ -158,7 +158,7 @@ impl ClampedFunctionData {
 
 
     #[inline]
-    fn get_left_value(&self) -> Result<f32, ParameterFunctionValueError> {
+    fn get_left_value(&self) -> Result<T, ParameterFunctionValueError> {
         #[cfg(not(feature = "optimized_for_memory"))]
         let left_value = match self._left_value_cache {
             Some(val) => val,
@@ -170,7 +170,7 @@ impl ClampedFunctionData {
     }
 
     #[inline]
-    fn get_right_value(&self) -> Result<f32, ParameterFunctionValueError> {
+    fn get_right_value(&self) -> Result<T, ParameterFunctionValueError> {
          #[cfg(not(feature = "optimized_for_memory"))]
         let right_value = match self._right_value_cache {
             Some(val) => val,
@@ -182,12 +182,12 @@ impl ClampedFunctionData {
     }
 
     #[inline]
-    fn get_clamped_zero_integral(&self) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_clamped_zero_integral(&self) -> Result<T, ParameterFunctionIntegralError> {
         #[cfg(not(feature = "optimized_for_memory"))]
         let clamped_zero_integral = match self._clamped_zero_integral_cache {
             Some(val) => val,
             None => self.function.get_integral(
-                f32::clamp(0.0, self.left_bound, self.right_bound)
+                T::clamp(T::zero(), self.left_bound, self.right_bound)
             )?,
         };
         #[cfg(feature = "optimized_for_memory")]
@@ -198,19 +198,18 @@ impl ClampedFunctionData {
     }
 
 }
-
-impl Default for ClampedFunctionData {
+impl<T: Float> Default for ClampedFunctionData<T> {
 
     fn default() -> Self {
 
         let function = Box::new(ParameterFunction::default());
-        let left_bound = 0.0;
-        let right_bound = 1.0;
+        let left_bound = T::zero();
+        let right_bound = T::one();
 
 
         #[cfg(not(feature = "optimized_for_memory"))]
         let _clamped_zero_integral_cache = function.get_integral(
-            f32::clamp(0.0, left_bound, right_bound)
+            T::clamp(T::zero(), left_bound, right_bound)
         ).ok();
 
         #[cfg(not(feature = "optimized_for_memory"))]
@@ -233,7 +232,7 @@ impl Default for ClampedFunctionData {
     }
 }
 
-impl ParameterFunctionCalculation for ClampedFunctionData {
+impl<T: Float> ParameterFunctionCalculation<T> for ClampedFunctionData<T> {
     /// Evaluates the clamped function at the given point.
     ///
     /// Computes f_clamped(x) = f(clamp(x, left_bound, right_bound))
@@ -255,8 +254,8 @@ impl ParameterFunctionCalculation for ClampedFunctionData {
     /// - If x < left_bound: returns f(left_bound)
     /// - If left_bound ≤ x ≤ right_bound: returns f(x)
     /// - If x > right_bound: returns f(right_bound)
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
-        let clamped_input = f32::clamp(x, self.left_bound, self.right_bound);
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
+        let clamped_input = T::clamp(x, self.left_bound, self.right_bound);
         self.function.get_value(clamped_input)
     }
 
@@ -293,29 +292,29 @@ impl ParameterFunctionCalculation for ClampedFunctionData {
     /// - Right: f(b) × (max(x, b) - max(0, b))
     ///
     /// where a = left_bound, b = right_bound, and F is the antiderivative of f.
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
 
-        let clamped_x = f32::clamp(x, self.left_bound, self.right_bound);
+        let clamped_x = T::clamp(x, self.left_bound, self.right_bound);
 
         let left_value = self.get_left_value()?;
         let right_value = self.get_right_value()?;
         let clamped_zero_integral = self.get_clamped_zero_integral()?;
 
-        let left_integral = left_value * (f32::min(x, self.left_bound) - f32::min(0.0, self.left_bound));
-        let right_integral = right_value * (f32::max(x, self.right_bound) - f32::max(0.0, self.right_bound));
+        let left_integral = left_value * (T::min(x, self.left_bound) - T::min(T::zero(), self.left_bound));
+        let right_integral = right_value * (T::max(x, self.right_bound) - T::max(T::zero(), self.right_bound));
 
         let middle_integral = self.function.get_integral(clamped_x)? - clamped_zero_integral;
 
         Ok(left_integral + middle_integral + right_integral)
     }
 
-    fn get_integral_between(&self, x_start: f32, x_end: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral_between(&self, x_start: T, x_end: T) -> Result<T, ParameterFunctionIntegralError> {
 
         //general
-        let clamped_x_from = f32::clamp(x_start, self.left_bound, self.right_bound);
-        let clamped_x_to = f32::clamp(x_end, self.left_bound, self.right_bound);
+        let clamped_x_from = T::clamp(x_start, self.left_bound, self.right_bound);
+        let clamped_x_to = T::clamp(x_end, self.left_bound, self.right_bound);
 
-        let clamped_zero = f32::clamp(0.0, self.left_bound, self.right_bound);
+        let clamped_zero = T::clamp(T::zero(), self.left_bound, self.right_bound);
 
         let left_value = self.get_left_value()?;
         let right_value = self.get_right_value()?;
@@ -324,14 +323,13 @@ impl ParameterFunctionCalculation for ClampedFunctionData {
         let to_integral = self.function.get_integral(clamped_x_to)?;
         let integral_of_zero = self.get_clamped_zero_integral()?;
 
-        let min_x_from = f32::min(x_start, self.left_bound);
-        let min_x_to = f32::min(x_end, self.left_bound);
+        let min_x_from = T::min(x_start, self.left_bound);
+        let min_x_to = T::min(x_end, self.left_bound);
 
-        let max_x_from = f32::max(x_start, self.right_bound);
-        let max_x_to = f32::max(x_end, self.right_bound);
-
-        let left_clamp = f32::min(0.0, self.left_bound);
-        let right_clamp = f32::max(0.0, self.right_bound);
+        let max_x_from = T::max(x_start, self.right_bound);
+        let max_x_to = T::max(x_end, self.right_bound);
+        let left_clamp = T::min(T::zero(), self.left_bound);
+        let right_clamp = T::max(T::zero(), self.right_bound);
 
         //from
         let left_integral_from = left_value * (min_x_from - left_clamp);
@@ -356,7 +354,7 @@ mod tests {
     use super::*;
     use crate::ParameterFunctions::BaseFunctions::{BaseFunction, PolinomialFunction};
 
-    fn create_base_function() -> ParameterFunction {
+    fn create_base_function() -> ParameterFunction<f32> {
         // f(x) = x
         ParameterFunction::BASE_FUNCTION(
             BaseFunction::Polinomial(
@@ -365,7 +363,7 @@ mod tests {
         )
     }
 
-    fn create_test_function() -> ClampedFunctionData {
+    fn create_test_function() -> ClampedFunctionData<f32> {
         // f(x) = x, clamped to [-1, 1]
         ClampedFunctionData::new(
             create_base_function(),
@@ -525,11 +523,27 @@ mod benchmarks {
     use crate::ParameterFunctions::BaseFunctions::PolinomialFunction;
     use crate::ParameterFunctions::BaseFunctions::BaseFunction;
 
-    fn get_baseline_function() -> BaseFunction {
+    #[cfg(feature = "f64")]
+    fn get_baseline_function() -> BaseFunction<f64> {
         BaseFunction::Polinomial(PolinomialFunction::new(2).unwrap())
     }
 
-    fn get_clamped_function() -> ClampedFunctionData {
+    #[cfg(not(feature = "f64"))]
+    fn get_baseline_function() -> BaseFunction<f32> {
+        BaseFunction::Polinomial(PolinomialFunction::new(2).unwrap())
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_clamped_function() -> ClampedFunctionData<f64> {
+        ClampedFunctionData::new(
+            ParameterFunction::BASE_FUNCTION(get_baseline_function()),
+            -50.0,
+            100.0,
+        ).unwrap()
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_clamped_function() -> ClampedFunctionData<f32> {
         ClampedFunctionData::new(
             ParameterFunction::BASE_FUNCTION(get_baseline_function()),
             -50.0,
