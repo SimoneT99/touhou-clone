@@ -10,6 +10,7 @@
 //! - **Domain**: All real numbers (-∞, +∞)
 //! - **Range**: {c}
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 /* use bevy::reflect::Reflect; */
 
@@ -29,12 +30,12 @@ use crate::ParameterFunctions::{ParameterFunctionCalculation, error_handling::{P
 /// assert_eq!(constant.get_integral(5.0).unwrap(), 210.0); // 42 * 5
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub struct ConstantFunction {
+pub struct ConstantFunction<T: Float> {
     /// The constant value returned by this function.
-    value: f32,
+    value: T,
 }
 
-impl ConstantFunction {
+impl<T: Float> ConstantFunction<T> {
     /// Creates a new constant function with the specified value.
     ///
     /// # Arguments
@@ -46,18 +47,18 @@ impl ConstantFunction {
     /// ```ignore
     /// let f = ConstantFunction::new(3.14);
     /// ```
-    pub fn new(value: f32) -> Self {
+    pub fn new(value: T) -> Self {
         Self { value }
     }
 }
 
-impl Default for ConstantFunction {
+impl<T: Float> Default for ConstantFunction<T> {
     fn default() -> Self {
-        Self { value: 40.0 }
+        Self { value: T::from(40.0).unwrap() }
     }
 }
 
-impl ParameterFunctionCalculation for ConstantFunction {
+impl<T: Float> ParameterFunctionCalculation<T> for ConstantFunction<T> {
     /// Returns the constant value, regardless of input.
     ///
     /// # Arguments
@@ -74,7 +75,7 @@ impl ParameterFunctionCalculation for ConstantFunction {
     /// - The input `x` is NaN
     /// - The input `x` is infinite
     /// - The stored constant value is NaN or infinite
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
@@ -109,7 +110,7 @@ impl ParameterFunctionCalculation for ConstantFunction {
     /// Returns `ParameterFunctionIntegralError` if:
     /// - The input `x` is NaN or infinite
     /// - The result is NaN or infinite
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
@@ -127,6 +128,23 @@ impl ParameterFunctionCalculation for ConstantFunction {
         }
 
         Ok(result)
+    }
+
+    fn get_integral_between(&self, x_start: T, x_end: T) -> Result<T, ParameterFunctionIntegralError> {
+        if x_start.is_nan() {
+            return Err(ParameterFunctionValueError::nan().into());
+        }
+        if x_start.is_infinite() {
+            return Err(ParameterFunctionValueError::infinite().into());
+        }
+
+        if x_end.is_nan() {
+            return Err(ParameterFunctionValueError::nan().into());
+        }
+        if x_end.is_infinite() {
+            return Err(ParameterFunctionValueError::infinite().into());
+        }
+        return Ok((x_end - x_start) * self.value);
     }
 }
 
@@ -208,9 +226,17 @@ mod benchmarks {
     use divan::Bencher;
     use rand::Rng;
 
-    fn get_random_function() -> ConstantFunction {
-        let mut rng = rand::rng();
-        let value = rng.random_range(-10_000.0..=10_000.0);
+    #[cfg(feature = "f64")]
+    fn get_random_function() -> ConstantFunction<f64> {
+        let mut rng = rand::thread_rng();
+        let value = rng.gen_range(-10_000.0..=10_000.0);
+        ConstantFunction::new(value)
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_random_function() -> ConstantFunction<f32> {
+        let mut rng = rand::thread_rng();
+        let value = rng.gen_range(-10_000.0..=10_000.0);
         ConstantFunction::new(value)
     }
 

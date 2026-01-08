@@ -17,6 +17,7 @@
 //! - Approaches 1 as x → +∞
 //! - Maximum slope at x = 0
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 /* use bevy::reflect::Reflect; */
 use crate::ParameterFunctions::{
@@ -49,9 +50,12 @@ use crate::ParameterFunctions::{
 /// - Scaled logistic with custom steepness
 /// - Shifted logistic with custom midpoint
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub struct LogisticFunction();
+pub struct LogisticFunction<T: Float>{
+    // Currently no parameters, but could be extended in the future
+    _marker: std::marker::PhantomData<T>,
+}
 
-impl LogisticFunction {
+impl<T: Float> LogisticFunction<T> {
     /// Creates a new standard logistic function.
     ///
     /// # Examples
@@ -60,17 +64,19 @@ impl LogisticFunction {
     /// let f = LogisticFunction::new();
     /// ```
     pub fn new() -> Self {
-        Self()
+        Self {
+            _marker: std::marker::PhantomData,
+        }
     }
 }
 
-impl Default for LogisticFunction {
+impl<T: Float> Default for LogisticFunction<T> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl ParameterFunctionCalculation for LogisticFunction {
+impl<T: Float> ParameterFunctionCalculation<T> for LogisticFunction<T> {
     /// Evaluates the logistic function at the given point.
     ///
     /// Computes f(x) = 1 / (1 + e^(-x))
@@ -94,7 +100,7 @@ impl ParameterFunctionCalculation for LogisticFunction {
     /// - f(0) = 0.5
     /// - f(-∞) → 0
     /// - f(+∞) → 1
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
@@ -102,7 +108,7 @@ impl ParameterFunctionCalculation for LogisticFunction {
             return Err(ParameterFunctionValueError::infinite());
         }
 
-        let result = 1.0 / (1.0 + (-x).exp());
+        let result = T::one() / (T::one() + (-x).exp());
 
         if result.is_nan() {
             return Err(ParameterFunctionValueError::result_nan());
@@ -132,7 +138,7 @@ impl ParameterFunctionCalculation for LogisticFunction {
     /// Returns `ParameterFunctionIntegralError` if:
     /// - The input `x` is NaN or infinite
     /// - The result is NaN or infinite
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
@@ -142,7 +148,7 @@ impl ParameterFunctionCalculation for LogisticFunction {
 
         // ∫ 1/(1+e^(-x)) dx = ln(1 + e^x) + C
         // From 0 to x: ln(1 + e^x) - ln(1 + e^0) = ln(1 + e^x) - ln(2)
-        let result = (1.0 + x.exp()).ln() - 2.0_f32.ln();
+        let result = (T::one() + x.exp()).ln() - T::from(2.0).unwrap().ln();
 
         if result.is_nan() {
             return Err(ParameterFunctionValueError::result_nan().into());
@@ -259,8 +265,14 @@ mod benchmarks {
     use divan::Bencher;
     use rand::Rng;
 
-    fn get_logistic_function() -> LogisticFunction {
-         LogisticFunction::new()
+    #[cfg(feature = "f64")]
+    fn get_logistic_function() -> LogisticFunction<f64> {
+        LogisticFunction::new()
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_logistic_function() -> LogisticFunction<f32> {
+        LogisticFunction::new()
     }
 
     #[divan::bench]

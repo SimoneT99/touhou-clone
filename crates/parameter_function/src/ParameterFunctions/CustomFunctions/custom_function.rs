@@ -23,6 +23,7 @@
 //! - The integral function is actually the antiderivative of the value function
 //! - Both functions handle edge cases appropriately (NaN, infinity, etc.)
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 use serde::*;
 /* use bevy::reflect::Reflect;
@@ -58,19 +59,19 @@ use crate::ParameterFunctions::{ParameterFunctionCalculation, error_handling::{P
 /// - Testing and experimentation
 #[derive(/* Reflect, */ Serialize, Clone)]
 /* #[reflect(Default)] */
-pub struct CustomFunctionData{
+pub struct CustomFunctionData<T : Float> {
     /// Function pointer for computing f(x)
     #[serde(skip)]
     /* #[reflect(ignore)] */
-    value_function : fn(f32) -> f32,
+    value_function : fn(T) -> T,
 
     /// Function pointer for computing ∫₀ˣ f(t) dt
     #[serde(skip)]
     /* #[reflect(ignore)] */
-    integral_function : fn(f32) -> f32,
+    integral_function : fn(T) -> T,
 }
 
-impl CustomFunctionData {
+impl<T: Float> CustomFunctionData<T> {
     /// Creates a new custom function with the specified function pointers.
     ///
     /// # Arguments
@@ -102,7 +103,7 @@ impl CustomFunctionData {
     ///     |x| x * x              // ∫ 2x dx = x²
     /// ).unwrap();
     /// ```
-    pub fn new(value_function: fn(f32) -> f32, integral_function: fn(f32) -> f32) -> Result<Self, ParameterFunctionValueError> {
+    pub fn new(value_function: fn(T) -> T, integral_function: fn(T) -> T) -> Result<Self, ParameterFunctionValueError> {
         Ok(Self {
             value_function,
             integral_function,
@@ -110,16 +111,16 @@ impl CustomFunctionData {
     }
 }
 
-impl Default for CustomFunctionData {
+impl<T: Float> Default for CustomFunctionData<T> {
     fn default() -> Self {
         Self {
-            value_function: |x: f32| x * x,
-            integral_function: |x: f32| (1.0/3.0) * x * x * x,
+            value_function: |x: T| x * x,
+            integral_function: |x: T| (T::from(1.0).unwrap() / T::from(3.0).unwrap()) * x * x * x,
         }
     }
 }
 
-impl ParameterFunctionCalculation for CustomFunctionData {
+impl<T: Float> ParameterFunctionCalculation<T> for CustomFunctionData<T> {
     /// Evaluates the custom function at the given point.
     ///
     /// Delegates to the user-provided value function pointer.
@@ -142,7 +143,7 @@ impl ParameterFunctionCalculation for CustomFunctionData {
     ///
     /// The function does not validate domain violations specific to your custom function.
     /// It only checks for NaN and infinity in inputs and outputs.
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
@@ -184,7 +185,7 @@ impl ParameterFunctionCalculation for CustomFunctionData {
     ///
     /// The user is responsible for ensuring the integral function is
     /// the correct antiderivative of the value function.
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
@@ -205,7 +206,7 @@ impl ParameterFunctionCalculation for CustomFunctionData {
     }
 }
 
-impl<'de> Deserialize<'de> for CustomFunctionData {
+impl<'de, T: Float> Deserialize<'de> for CustomFunctionData<T> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
