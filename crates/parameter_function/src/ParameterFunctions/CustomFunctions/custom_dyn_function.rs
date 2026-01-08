@@ -15,6 +15,7 @@
 //! Due to the dynamic nature of this function, serialization/deserialization is not supported.
 //! After deserialization, it will always contain a default `ConstantFunction`.
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 use serde::*;
 
@@ -48,7 +49,7 @@ use crate::ParameterFunctions::error_handling::{ParameterFunctionIntegralError, 
 /// - Prototyping with custom function implementations
 #[derive(/* Reflect, */ Clone)]
 /* #[reflect(Default)] */
-pub struct CustomDynFunctionData{
+pub struct CustomDynFunctionData<T : Float + Send + Sync> {
 
     /// The function to be used for calculations
     /// It needs to be a boxed trait object implementing ParameterFunctionCalculation
@@ -56,10 +57,10 @@ pub struct CustomDynFunctionData{
     ///
     /// NOTE: Serialization and deserialization is not supported for this field
     /* #[reflect(ignore)] */
-    function : Box<dyn ParameterFunctionCalculation + Send + Sync>,
+    function : Box<dyn ParameterFunctionCalculation<T> + Send + Sync>,
 }
 
-impl CustomDynFunctionData {
+impl<T: Float + Send + Sync> CustomDynFunctionData<T> {
     /// Creates a new custom dynamic function wrapping the provided implementation.
     ///
     /// # Arguments
@@ -81,14 +82,14 @@ impl CustomDynFunctionData {
     /// let f = Box::new(LinearFunction::new(2.0, 1.0));
     /// let custom = CustomDynFunctionData::new(f).unwrap();
     /// ```
-    pub fn new(function: Box<dyn ParameterFunctionCalculation + Send + Sync>) -> Result<Self, ParameterFunctionValueError> {
+    pub fn new(function: Box<dyn ParameterFunctionCalculation<T> + Send + Sync>) -> Result<Self, ParameterFunctionValueError> {
         Ok(Self {
             function,
         })
     }
 }
 
-impl Default for CustomDynFunctionData {
+impl<T: Float + Send + Sync> Default for CustomDynFunctionData<T> {
     fn default() -> Self {
         let default_function =
             Box::new(ConstantFunction::default());
@@ -99,7 +100,7 @@ impl Default for CustomDynFunctionData {
 }
 
 
-impl ParameterFunctionCalculation for CustomDynFunctionData {
+impl<T: Float + Send + Sync> ParameterFunctionCalculation<T> for CustomDynFunctionData<T> {
     /// Evaluates the wrapped function at the given point.
     ///
     /// Delegates to the inner function's implementation.
@@ -115,7 +116,7 @@ impl ParameterFunctionCalculation for CustomDynFunctionData {
     /// # Errors
     ///
     /// Returns any error produced by the inner function's `get_value` method.
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         self.function.get_value(x)
     }
 
@@ -134,13 +135,17 @@ impl ParameterFunctionCalculation for CustomDynFunctionData {
     /// # Errors
     ///
     /// Returns any error produced by the inner function's `get_integral` method.
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         self.function.get_integral(x)
+    }
+
+    fn get_integral_between(&self, x_start: T, x_end: T) -> Result<T, ParameterFunctionIntegralError> {
+        self.function.get_integral_between(x_start, x_end)
     }
 }
 
 // Implementazione manuale di Serialize/Deserialize che ignora il campo
-impl Serialize for CustomDynFunctionData {
+impl<T: Float + Send + Sync> Serialize for CustomDynFunctionData<T> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
@@ -149,7 +154,7 @@ impl Serialize for CustomDynFunctionData {
     }
 }
 
-impl<'de> Deserialize<'de> for CustomDynFunctionData {
+impl<'de, T: Float + Send + Sync> Deserialize<'de> for CustomDynFunctionData<T> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
@@ -160,7 +165,7 @@ impl<'de> Deserialize<'de> for CustomDynFunctionData {
     }
 }
 
-impl Clone for Box<dyn ParameterFunctionCalculation + Send + Sync> {
+impl<T: Float> Clone for Box<dyn ParameterFunctionCalculation<T> + Send + Sync> {
     fn clone(&self) -> Self {
         self.clone()
     }

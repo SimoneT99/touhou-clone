@@ -23,6 +23,7 @@
 //! Returns errors for domain violations (e.g., asin(x) for |x| > 1).
 //! NaN or infinite input values are also rejected.
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 /* use bevy::reflect::Reflect; */
 
@@ -30,9 +31,9 @@ use crate::ParameterFunctions::{
     ParameterFunctionCalculation,
     error_handling::{ParameterFunctionValueError, ParameterFunctionIntegralError}
 };
-/// Supported trigonometric and inverse trigonometric functions.
+
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub enum TrigonometricFunction {
+pub enum TrigonometricFunctionType {
     Sine,
     Cosine,
     Tangent,
@@ -41,7 +42,48 @@ pub enum TrigonometricFunction {
     ArcTangent,
 }
 
-impl ParameterFunctionCalculation for TrigonometricFunction {
+/// Supported trigonometric and inverse trigonometric functions.
+#[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
+pub struct TrigonometricFunction<T : Float> {
+    _marker : std::marker::PhantomData<T>,
+    fn_type : TrigonometricFunctionType,
+}
+
+impl<T: Float> TrigonometricFunction<T> {
+
+    /// Creates a new trigonometric function of the specified type.
+    ///
+    /// # Arguments
+    ///
+    /// * `fn_type` - The type of trigonometric function to create.
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// let sine_fn = TrigonometricFunction::new(TrigonometricFunctionType::Sine);
+    /// let value = sine_fn.get_value(std::f32::consts::FRAC_PI_2).unwrap(); // Should be 1.0
+    /// ```
+    pub fn new(fn_type : TrigonometricFunctionType) -> Self {
+        Self {
+            _marker : std::marker::PhantomData,
+            fn_type,
+        }
+    }
+
+    pub fn get_type(&self) -> &TrigonometricFunctionType {
+        &self.fn_type
+    }
+}
+
+impl<T: Float> Default for TrigonometricFunction<T> {
+
+    /// Creates a default trigonometric function (Sine).
+    fn default() -> Self {
+        Self::new(TrigonometricFunctionType::Sine)
+    }
+}
+
+impl<T: Float> ParameterFunctionCalculation<T> for TrigonometricFunction<T> {
     /// Evaluates the trigonometric function at the given point.
     ///
     /// # Arguments
@@ -55,30 +97,30 @@ impl ParameterFunctionCalculation for TrigonometricFunction {
     /// - The input is NaN or infinite
     /// - The input is outside the domain for ArcSine/ArcCosine
     /// - The result is NaN or infinite
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
         if x.is_infinite() {
             return Err(ParameterFunctionValueError::infinite());
         }
-        let result = match self {
-            TrigonometricFunction::Sine => x.sin(),
-            TrigonometricFunction::Cosine => x.cos(),
-            TrigonometricFunction::Tangent =>  x.tan(), // Note: tangent is undefined for odd multiples of π/2, todo handle this case properly
-            TrigonometricFunction::ArcSine => {
-                if x >= -1.0 && x <= 1.0 { x.asin() }
+        let result = match self.get_type() {
+            TrigonometricFunctionType::Sine => x.sin(),
+            TrigonometricFunctionType::Cosine => x.cos(),
+            TrigonometricFunctionType::Tangent =>  x.tan(), // Note: tangent is undefined for odd multiples of π/2, todo handle this case properly
+            TrigonometricFunctionType::ArcSine => {
+                if x >= -T::one() && x <= T::one() { x.asin() }
                 else { return Err(ParameterFunctionValueError::DomainViolation(
-                    format!("asin(x) undefined for |x| > 1, got x = {}", x)
+                    format!("asin(x) undefined for |x| > 1, got x = {}", x.to_f64().unwrap_or(f64::NAN))
                 )); }
             }
-            TrigonometricFunction::ArcCosine => {
-                if x >= -1.0 && x <= 1.0 { x.acos() }
+            TrigonometricFunctionType::ArcCosine => {
+                if x >= -T::one() && x <= T::one() { x.acos() }
                 else { return Err(ParameterFunctionValueError::DomainViolation(
-                    format!("acos(x) undefined for |x| > 1, got x = {}", x)
+                    format!("acos(x) undefined for |x| > 1, got x = {}", x.to_f64().unwrap_or(f64::NAN))
                 )); }
             }
-            TrigonometricFunction::ArcTangent => x.atan(),
+            TrigonometricFunctionType::ArcTangent => x.atan(),
         };
 
         if result.is_nan() {
@@ -106,7 +148,7 @@ impl ParameterFunctionCalculation for TrigonometricFunction {
     /// - The input is NaN or infinite
     /// - The input is outside the domain for ArcSine/ArcCosine
     /// - The result is NaN or infinite
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
@@ -114,39 +156,39 @@ impl ParameterFunctionCalculation for TrigonometricFunction {
             return Err(ParameterFunctionValueError::infinite().into());
         }
 
-        let integral_value = match self {
-            TrigonometricFunction::Sine => -x.cos(),
-            TrigonometricFunction::Cosine => x.sin(),
-            TrigonometricFunction::Tangent => {
+        let integral_value = match self.get_type() {
+            TrigonometricFunctionType::Sine => -x.cos(),
+            TrigonometricFunctionType::Cosine => x.sin(),
+            TrigonometricFunctionType::Tangent => {
                 // Integral of tan(x) is -ln|cos(x)|
                 let cos_x = x.cos();
-                if cos_x == 0.0 {
+                if cos_x == T::zero() {
                     return Err(ParameterFunctionIntegralError::UndefinedIntegral(
                         "Integral of tan(x) undefined for x = (2k+1)·π/2".to_string()
                     ));
                 }
                 -cos_x.abs().ln()
             }
-            TrigonometricFunction::ArcSine => {
-                if x >= -1.0 && x <= 1.0 {
-                    x * x.asin() + (1.0 - x * x).sqrt()
+            TrigonometricFunctionType::ArcSine => {
+                if x >= -T::one() && x <= T::one() {
+                    x * x.asin() + (T::one() - x * x).sqrt()
                 } else {
                     return Err(ParameterFunctionValueError::DomainViolation(
-                        format!("asin(x) undefined for |x| > 1, got x = {}", x)
+                        format!("asin(x) undefined for |x| > 1, got x = {}", x.to_f64().unwrap_or(f64::NAN))
                     ).into());
                 }
             }
-            TrigonometricFunction::ArcCosine => {
-                if x >= -1.0 && x <= 1.0 {
-                    -x * x.acos() + (1.0 - x * x).sqrt()
+            TrigonometricFunctionType::ArcCosine => {
+                if x >= -T::one() && x <= T::one() {
+                    -x * x.acos() + (T::one() - x * x).sqrt()
                 } else {
                     return Err(ParameterFunctionValueError::DomainViolation(
-                        format!("acos(x) undefined for |x| > 1, got x = {}", x)
+                        format!("acos(x) undefined for |x| > 1, got x = {}", x.to_f64().unwrap_or(f64::NAN))
                     ).into());
                 }
             }
-            TrigonometricFunction::ArcTangent => {
-                x * x.atan() - 0.5 * (1.0 + x * x).ln()
+            TrigonometricFunctionType::ArcTangent => {
+                x * x.atan() - T::from(0.5).unwrap() * (T::one() + x * x).ln()
             }
         };
 
@@ -177,11 +219,71 @@ mod benchmarks {
     use rand::Rng;
     use crate::ParameterFunctions::BaseFunctions::TrigonometricFunction;
 
+    #[cfg(feature = "f64")]
+    fn get_sine_function() -> TrigonometricFunction<f64> {
+        TrigonometricFunction::new(TrigonometricFunctionType::Sine)
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_sine_function() -> TrigonometricFunction<f32> {
+        TrigonometricFunction::new(TrigonometricFunctionType::Sine)
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_cosine_function() -> TrigonometricFunction<f64> {
+        TrigonometricFunction::new(TrigonometricFunctionType::Cosine)
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_cosine_function() -> TrigonometricFunction<f32> {
+        TrigonometricFunction::new(TrigonometricFunctionType::Cosine)
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_tangent_function() -> TrigonometricFunction<f64> {
+        TrigonometricFunction::new(TrigonometricFunctionType::Tangent)
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_tangent_function() -> TrigonometricFunction<f32> {
+        TrigonometricFunction::new(TrigonometricFunctionType::Tangent)
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_arcsine_function() -> TrigonometricFunction<f64> {
+        TrigonometricFunction::new(TrigonometricFunctionType::ArcSine)
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_arcsine_function() -> TrigonometricFunction<f32> {
+        TrigonometricFunction::new(TrigonometricFunctionType::ArcSine)
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_arccosine_function() -> TrigonometricFunction<f64> {
+        TrigonometricFunction::new(TrigonometricFunctionType::ArcCosine)
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_arccosine_function() -> TrigonometricFunction<f32> {
+        TrigonometricFunction::new(TrigonometricFunctionType::ArcCosine)
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_arctangent_function() -> TrigonometricFunction<f64> {
+        TrigonometricFunction::new(TrigonometricFunctionType::ArcTangent)
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_arctangent_function() -> TrigonometricFunction<f32> {
+        TrigonometricFunction::new(TrigonometricFunctionType::ArcTangent)
+    }
+
     //Sine
 
     #[divan::bench]
     fn sine_function_value(bencher: Bencher) {
-        let function = TrigonometricFunction::Sine;
+        let function = get_sine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -192,7 +294,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn sine_function_integral(bencher: Bencher) {
-        let function = TrigonometricFunction::Sine;
+        let function = get_sine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -203,7 +305,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn sine_function_integral_between(bencher: Bencher) {
-        let function = TrigonometricFunction::Sine;
+        let function = get_sine_function();
         bencher
             .with_inputs(|| {
                 let mut rng_1 = rand::rng();
@@ -219,7 +321,7 @@ mod benchmarks {
     //Cosine
     #[divan::bench]
     fn cosine_function_value(bencher: Bencher) {
-        let function = TrigonometricFunction::Cosine;
+        let function = get_cosine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -230,7 +332,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn cosine_function_integral(bencher: Bencher) {
-        let function = TrigonometricFunction::Cosine;
+        let function = get_cosine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -241,7 +343,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn cosine_function_integral_between(bencher: Bencher) {
-        let function = TrigonometricFunction::Cosine;
+        let function = get_cosine_function();
         bencher
             .with_inputs(|| {
                 let mut rng_1 = rand::rng();
@@ -255,15 +357,29 @@ mod benchmarks {
     }
 
     //Tangent
+    #[cfg(feature = "f64")]
     #[divan::bench]
     fn tangent_function_value(bencher: Bencher) {
-        let function = TrigonometricFunction::Tangent;
+        let function = get_tangent_function();
         bencher
             .with_inputs(|| {
-                let mut rng = rand::rng();
-                // Avoid odd multiples of π/2 where tan is undefined
-                let x = rng.random_range(-1_000.0..=1_000.0);
-                // Simple avoidance: if too close to π/2 mod π, shift slightly
+                let mut rng = rand::thread_rng();
+                let x = rng.gen_range(-1_000.0..=1_000.0);
+                let pi_half = std::f64::consts::FRAC_PI_2;
+                let remainder = (x / pi_half).round() * pi_half;
+                if (x - remainder).abs() < 0.01 { x + 0.1 } else { x }
+            })
+            .bench_values(|x| function.get_value(x).unwrap());
+    }
+
+    #[cfg(not(feature = "f64"))]
+    #[divan::bench]
+    fn tangent_function_value(bencher: Bencher) {
+        let function = get_tangent_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::thread_rng();
+                let x = rng.gen_range(-1_000.0..=1_000.0);
                 let pi_half = std::f32::consts::FRAC_PI_2;
                 let remainder = (x / pi_half).round() * pi_half;
                 if (x - remainder).abs() < 0.01 { x + 0.1 } else { x }
@@ -271,13 +387,29 @@ mod benchmarks {
             .bench_values(|x| function.get_value(x).unwrap());
     }
 
+    #[cfg(feature = "f64")]
     #[divan::bench]
     fn tangent_function_integral(bencher: Bencher) {
-        let function = TrigonometricFunction::Tangent;
+        let function = get_tangent_function();
         bencher
             .with_inputs(|| {
-                let mut rng = rand::rng();
-                let x = rng.random_range(-1_000.0..=1_000.0);
+                let mut rng = rand::thread_rng();
+                let x = rng.gen_range(-1_000.0..=1_000.0);
+                let pi_half = std::f64::consts::FRAC_PI_2;
+                let remainder = (x / pi_half).round() * pi_half;
+                if (x - remainder).abs() < 0.01 { x + 0.1 } else { x }
+            })
+            .bench_values(|x| function.get_integral(x).unwrap_or(0.0));
+    }
+
+    #[cfg(not(feature = "f64"))]
+    #[divan::bench]
+    fn tangent_function_integral(bencher: Bencher) {
+        let function = get_tangent_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::thread_rng();
+                let x = rng.gen_range(-1_000.0..=1_000.0);
                 let pi_half = std::f32::consts::FRAC_PI_2;
                 let remainder = (x / pi_half).round() * pi_half;
                 if (x - remainder).abs() < 0.01 { x + 0.1 } else { x }
@@ -285,15 +417,36 @@ mod benchmarks {
             .bench_values(|x| function.get_integral(x).unwrap_or(0.0));
     }
 
+    #[cfg(feature = "f64")]
     #[divan::bench]
     fn tangent_function_integral_between(bencher: Bencher) {
-        let function = TrigonometricFunction::Tangent;
+        let function = get_tangent_function();
         bencher
             .with_inputs(|| {
-                let mut rng_1 = rand::rng();
-                let mut rng_2 = rand::rng();
-                let x1 = rng_1.random_range(-1_000.0..=1_000.0);
-                let x2 = rng_2.random_range(-1_000.0..=1_000.0);
+                let mut rng = rand::thread_rng();
+                let x1 = rng.gen_range(-1_000.0..=1_000.0);
+                let x2 = rng.gen_range(-1_000.0..=1_000.0);
+                let pi_half = std::f64::consts::FRAC_PI_2;
+
+                let adjust = |x: f64| {
+                    let remainder = (x / pi_half).round() * pi_half;
+                    if (x - remainder).abs() < 0.01 { x + 0.1 } else { x }
+                };
+
+                (adjust(x1), adjust(x2))
+            })
+            .bench_values(|x| function.get_integral_between(x.0, x.1).unwrap_or(0.0));
+    }
+
+    #[cfg(not(feature = "f64"))]
+    #[divan::bench]
+    fn tangent_function_integral_between(bencher: Bencher) {
+        let function = get_tangent_function();
+        bencher
+            .with_inputs(|| {
+                let mut rng = rand::thread_rng();
+                let x1 = rng.gen_range(-1_000.0..=1_000.0);
+                let x2 = rng.gen_range(-1_000.0..=1_000.0);
                 let pi_half = std::f32::consts::FRAC_PI_2;
 
                 let adjust = |x: f32| {
@@ -309,18 +462,18 @@ mod benchmarks {
     //ArcSine
     #[divan::bench]
     fn arcsine_function_value(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcSine;
+        let function = get_arcsine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
-                rng.random_range(-1.0..=1.0) // Domain restricted to [-1, 1]
+                rng.random_range(-1.0..=1.0)
             })
             .bench_values(|x| function.get_value(x).unwrap());
     }
 
     #[divan::bench]
     fn arcsine_function_integral(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcSine;
+        let function = get_arcsine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -331,7 +484,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn arcsine_function_integral_between(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcSine;
+        let function = get_arcsine_function();
         bencher
             .with_inputs(|| {
                 let mut rng_1 = rand::rng();
@@ -347,18 +500,18 @@ mod benchmarks {
     //ArcCosine
     #[divan::bench]
     fn arccosine_function_value(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcCosine;
+        let function = get_arccosine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
-                rng.random_range(-1.0..=1.0) // Domain restricted to [-1, 1]
+                rng.random_range(-1.0..=1.0)
             })
             .bench_values(|x| function.get_value(x).unwrap());
     }
 
     #[divan::bench]
     fn arccosine_function_integral(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcCosine;
+        let function = get_arccosine_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -369,7 +522,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn arccosine_function_integral_between(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcCosine;
+        let function = get_arccosine_function();
         bencher
             .with_inputs(|| {
                 let mut rng_1 = rand::rng();
@@ -385,7 +538,7 @@ mod benchmarks {
     //ArcTangent
     #[divan::bench]
     fn arctangent_function_value(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcTangent;
+        let function = get_arctangent_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -396,7 +549,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn arctangent_function_integral(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcTangent;
+        let function = get_arctangent_function();
         bencher
             .with_inputs(|| {
                 let mut rng = rand::rng();
@@ -407,7 +560,7 @@ mod benchmarks {
 
     #[divan::bench]
     fn arctangent_function_integral_between(bencher: Bencher) {
-        let function = TrigonometricFunction::ArcTangent;
+        let function = get_arctangent_function();
         bencher
             .with_inputs(|| {
                 let mut rng_1 = rand::rng();

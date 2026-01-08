@@ -17,6 +17,7 @@
 //! - When n = 2: quadratic function f(x) = x²
 //! - When n < 0: reciprocal power function (undefined at x = 0)
 
+use num::Float;
 use serde::{Serialize, Deserialize};
 /* use bevy::reflect::Reflect; */
 
@@ -37,12 +38,14 @@ use crate::ParameterFunctions::{
 /// let cubic = PolinomialFunction::new(3).unwrap();      // f(x) = x³
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub struct PolinomialFunction{
+pub struct PolinomialFunction<T : Float>{
+    _marker: std::marker::PhantomData<T>,
+
     /// The degree (exponent) of the polynomial. Can be negative.
     grade : i32,
 }
 
-impl PolinomialFunction {
+impl<T: Float> PolinomialFunction<T> {
     /// Creates a new polynomial function with the specified degree.
     ///
     /// # Arguments
@@ -66,19 +69,20 @@ impl PolinomialFunction {
     /// assert_eq!(poly.get_value(2.0).unwrap(), 8.0); // 2³ = 8
     /// ```
     pub fn new(grade: i32) -> Result<Self, ParameterFunctionValueError> {
-        Ok(Self { grade })
+        Ok(Self { grade, _marker: std::marker::PhantomData })
     }
 }
 
-impl Default for PolinomialFunction {
+impl<T: Float> Default for PolinomialFunction<T> {
     fn default() -> Self {
         Self {
             grade: 1,
+            _marker: std::marker::PhantomData,
         }
     }
 }
 
-impl ParameterFunctionCalculation for PolinomialFunction {
+impl<T: Float> ParameterFunctionCalculation<T> for PolinomialFunction<T> {
     /// Evaluates the polynomial function at the given point.
     ///
     /// Computes x^n where n is the grade.
@@ -97,7 +101,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
     /// - The input `x` is NaN or infinite
     /// - The input `x` is 0 and grade is negative (division by zero)
     /// - The result is NaN or infinite
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
@@ -105,7 +109,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
             return Err(ParameterFunctionValueError::infinite());
         }
 
-        if self.grade < 0 && x == 0.0 {
+        if self.grade < 0 && x == T::zero() {
             return Err(ParameterFunctionValueError::DomainViolation(
                 format!("Cannot evaluate x^{} at x = 0 (division by zero)", self.grade)
             ));
@@ -145,7 +149,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
     /// - The result is NaN or infinite
     ///
     /// Note: You can still compute the integral from a to b if 0 is not in (a, b) using the integrtal between method.
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
@@ -160,13 +164,13 @@ impl ParameterFunctionCalculation for PolinomialFunction {
         }
 
         // For negative grades, the integral from 0 is improper and diverges
-        if self.grade < -1 && x.signum() != 0.0 {
+        if self.grade < -1 && x.signum() != T::zero() {
             return Err(ParameterFunctionIntegralError::UndefinedIntegral(
                 format!("Integral of x^{} from 0 is improper (diverges)", self.grade)
             ));
         }
 
-        let result = x.powi(self.grade + 1) / ((self.grade + 1) as f32);
+        let result = x.powi(self.grade + 1) / T::from(self.grade + 1).unwrap();
 
         if result.is_nan() {
             return Err(ParameterFunctionValueError::result_nan().into());
@@ -212,7 +216,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
     /// // ∫₁³ x² dx = [x³/3]₁³ = 27/3 - 1/3 = 26/3
     /// assert_eq!(poly.get_integral_between(1.0, 3.0).unwrap(), 26.0/3.0);
     /// ```
-    fn get_integral_between(&self, a: f32, b: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral_between(&self, a: T, b: T) -> Result<T, ParameterFunctionIntegralError> {
         // Input validation
         if a.is_nan() || b.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
@@ -224,7 +228,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
         // Special case: grade = -1 (logarithmic integral)
         if self.grade == -1 {
             // Check if 0 is in the interval or if endpoints are 0
-            if a == 0.0 || b == 0.0 {
+            if a == T::zero() || b == T::zero() {
                 return Err(ParameterFunctionIntegralError::UndefinedIntegral(
                     "Integral of x^(-1) is undefined at x = 0".to_string()
                 ));
@@ -251,7 +255,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
         }
 
         // For negative grades, check if 0 is at an endpoint
-        if self.grade < 0 && (a == 0.0 || b == 0.0) {
+        if self.grade < 0 && (a == T::zero() || b == T::zero()) {
             return Err(ParameterFunctionIntegralError::UndefinedIntegral(
                 format!("Integral of x^{} is undefined at x = 0", self.grade)
             ));
@@ -261,7 +265,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
         if self.grade < -1 {
             let min = a.min(b);
             let max = a.max(b);
-            if min < 0.0 && max > 0.0 {
+            if min < T::zero() && max > T::zero() {
                 return Err(ParameterFunctionIntegralError::UndefinedIntegral(
                     format!("Integral of x^{} across x = 0 is improper (diverges)", self.grade)
                 ));
@@ -270,7 +274,7 @@ impl ParameterFunctionCalculation for PolinomialFunction {
 
         // Standard case: F(b) - F(a) where F(x) = x^(n+1)/(n+1)
         let exponent = self.grade + 1;
-        let divisor = exponent as f32;
+        let divisor = T::from(exponent).unwrap();
 
         let antiderivative_b = b.powi(exponent) / divisor;
         let antiderivative_a = a.powi(exponent) / divisor;
@@ -293,7 +297,7 @@ mod tests {
 
     #[test]
     fn test_new_accepts_grade_minus_one() {
-        let result = PolinomialFunction::new(-1);
+        let result = PolinomialFunction::<f32>::new(-1);
         assert!(result.is_ok());
     }
 
@@ -510,7 +514,13 @@ mod benchmarks {
     use rand::Rng;
     use crate::ParameterFunctions::BaseFunctions::PolinomialFunction;
 
-    fn get_polynomial_function(grade: i32) -> PolinomialFunction {
+    #[cfg(feature = "f64")]
+    fn get_polynomial_function(grade: i32) -> PolinomialFunction<f64> {
+        PolinomialFunction::new(grade).unwrap()
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_polynomial_function(grade: i32) -> PolinomialFunction<f32> {
         PolinomialFunction::new(grade).unwrap()
     }
 

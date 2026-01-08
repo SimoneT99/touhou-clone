@@ -18,6 +18,7 @@
 //! - **C** (horizontal_shift): Horizontal shift
 //! - **D** (vertical_shift): Vertical shift
 
+use num::Float;
 use serde::{Deserialize, Serialize};
 /* use bevy::reflect::Reflect; */
 use crate::ParameterFunctions::{
@@ -42,21 +43,21 @@ use crate::ParameterFunctions::{
 /// // This doubles the amplitude and shifts up by 3
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub(super) struct BaseFunctionParameters {
+pub(super) struct BaseFunctionParameters<T: Float> {
     /// Vertical scaling factor (amplitude multiplier).
-    vertical_scale: f32,
+    vertical_scale: T,
 
     /// Horizontal scaling factor (frequency multiplier).
-    horizontal_scale: f32,
+    horizontal_scale: T,
 
     /// Horizontal shift (phase shift).
-    horizontal_shift: f32,
+    horizontal_shift: T,
 
     /// Vertical shift (offset).
-    vertical_shift: f32,
+    vertical_shift: T,
 }
 
-impl BaseFunctionParameters {
+impl<T: Float> BaseFunctionParameters<T> {
     /// Creates new base function parameters with specified transformations.
     ///
     /// # Arguments
@@ -73,10 +74,10 @@ impl BaseFunctionParameters {
     /// let params = BaseFunctionParameters::new(2.0, 0.5, 1.0, 2.0);
     /// ```
     pub fn new(
-        vertical_scale: f32,
-        horizontal_scale: f32,
-        horizontal_shift: f32,
-        vertical_shift: f32,
+        vertical_scale: T,
+        horizontal_scale: T,
+        horizontal_shift: T,
+        vertical_shift: T,
     ) -> Self {
         Self {
             vertical_scale,
@@ -88,46 +89,46 @@ impl BaseFunctionParameters {
 
     //getter and setters
 
-    pub fn get_vertical_scale(&self) -> f32 {
+    pub fn get_vertical_scale(&self) -> T {
         self.vertical_scale
     }
 
-    pub fn get_horizontal_scale(&self) -> f32 {
+    pub fn get_horizontal_scale(&self) -> T {
         self.horizontal_scale
     }
 
-    pub fn get_horizontal_shift(&self) -> f32 {
+    pub fn get_horizontal_shift(&self) -> T {
         self.horizontal_shift
     }
 
-    pub fn get_vertical_shift(&self) -> f32 {
+    pub fn get_vertical_shift(&self) -> T {
         self.vertical_shift
     }
 
-    pub fn set_vertical_scale(&mut self, scale: f32) {
+    pub fn set_vertical_scale(&mut self, scale: T) {
         self.vertical_scale = scale;
     }
 
-    pub fn set_horizontal_scale(&mut self, scale: f32) {
+    pub fn set_horizontal_scale(&mut self, scale: T) {
         self.horizontal_scale = scale;
     }
 
-    pub fn set_horizontal_shift(&mut self, shift: f32) {
+    pub fn set_horizontal_shift(&mut self, shift: T) {
         self.horizontal_shift = shift;
     }
 
-    pub fn set_vertical_shift(&mut self, shift: f32) {
+    pub fn set_vertical_shift(&mut self, shift: T) {
         self.vertical_shift = shift;
     }
 }
 
-impl Default for BaseFunctionParameters {
+impl<T: Float> Default for BaseFunctionParameters<T> {
     fn default() -> Self {
         Self {
-            vertical_scale: 1.0,
-            horizontal_scale: 1.0,
-            horizontal_shift: 0.0,
-            vertical_shift: 0.0,
+            vertical_scale: T::one(),
+            horizontal_scale: T::one(),
+            horizontal_shift: T::zero(),
+            vertical_shift: T::zero(),
         }
     }
 }
@@ -159,15 +160,15 @@ impl Default for BaseFunctionParameters {
 /// let func = ParametricFunction::new(base, params);
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub struct ParametricFunction {
+pub struct ParametricFunction<T: Float> {
     /// The underlying base function to transform.
-    base_function: BaseFunction,
+    base_function: BaseFunction<T>,
 
     /// Transformation parameters to apply.
-    parameters: BaseFunctionParameters,
+    parameters: BaseFunctionParameters<T>,
 }
 
-impl ParametricFunction {
+impl<T: Float> ParametricFunction<T> {
     /// Creates a new parametric function with specified base function and parameters.
     ///
     /// # Arguments
@@ -181,7 +182,7 @@ impl ParametricFunction {
     /// let params = BaseFunctionParameters::default();
     /// let func = ParametricFunction::new(BaseFunction::default(), params);
     /// ```
-    pub fn new(base_function: BaseFunction, parameters: BaseFunctionParameters) -> Self {
+    pub fn new(base_function: BaseFunction<T>, parameters: BaseFunctionParameters<T>) -> Self {
         Self {
             base_function,
             parameters,
@@ -191,12 +192,12 @@ impl ParametricFunction {
     /// Applies horizontal transformations to the input value.
     ///
     /// Computes: B·(x - C) where B is horizontal scale and C is horizontal shift.
-    fn modify_x(&self, x: f32) -> f32 {
+    fn modify_x(&self, x: T) -> T {
         self.parameters.get_horizontal_scale() * (x - self.parameters.get_horizontal_shift())
     }
 }
 
-impl Default for ParametricFunction {
+impl<T: Float> Default for ParametricFunction<T> {
     fn default() -> Self {
         Self {
             base_function: BaseFunction::default(),
@@ -205,7 +206,7 @@ impl Default for ParametricFunction {
     }
 }
 
-impl ParameterFunctionCalculation for ParametricFunction {
+impl<T: Float> ParameterFunctionCalculation<T> for ParametricFunction<T> {
     /// Evaluates the parametric function at the given point.
     ///
     /// Computes: A · g(B·(x - C)) + D
@@ -224,7 +225,7 @@ impl ParameterFunctionCalculation for ParametricFunction {
     /// - The input `x` is NaN or infinite
     /// - The transformed input violates the base function's domain
     /// - The result is NaN or infinite
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan());
         }
@@ -270,7 +271,7 @@ impl ParameterFunctionCalculation for ParametricFunction {
     /// - The horizontal scale is zero (division by zero)
     /// - The base function's integral is undefined
     /// - The result is NaN or infinite
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         if x.is_nan() {
             return Err(ParameterFunctionValueError::nan().into());
         }
@@ -279,7 +280,7 @@ impl ParameterFunctionCalculation for ParametricFunction {
         }
 
         let horizontal_scale = self.parameters.get_horizontal_scale();
-        if horizontal_scale == 0.0 {
+        if horizontal_scale == T::zero() {
             return Err(ParameterFunctionIntegralError::UndefinedIntegral(
                 "Horizontal scale cannot be zero".to_string(),
             ));
@@ -309,7 +310,7 @@ mod tests {
 
     #[test]
     fn test_base_function_parameters_new() {
-        let params = BaseFunctionParameters::new(2.0, 3.0, 1.0, 0.5);
+        let params = BaseFunctionParameters::<f32>::new(2.0, 3.0, 1.0, 0.5);
         assert_eq!(params.get_vertical_scale(), 2.0);
         assert_eq!(params.get_horizontal_scale(), 3.0);
         assert_eq!(params.get_horizontal_shift(), 1.0);
@@ -318,7 +319,7 @@ mod tests {
 
     #[test]
     fn test_base_function_parameters_default() {
-        let params = BaseFunctionParameters::default();
+        let params = BaseFunctionParameters::<f32>::default();
         assert_eq!(params.get_vertical_scale(), 1.0);
         assert_eq!(params.get_horizontal_scale(), 1.0);
         assert_eq!(params.get_horizontal_shift(), 0.0);
@@ -401,26 +402,56 @@ mod benchmarks {
     use rand::Rng;
     use crate::ParameterFunctions::BaseFunctions::PolinomialFunction;
 
-    fn get_baseline_function() -> BaseFunction {
+    #[cfg(feature = "f64")]
+    fn get_baseline_function() -> BaseFunction<f64> {
         BaseFunction::Polinomial(PolinomialFunction::new(2).unwrap())
     }
 
-    fn get_parametric_function() -> ParametricFunction {
-        let mut rng = rand::rng();
+    #[cfg(not(feature = "f64"))]
+    fn get_baseline_function() -> BaseFunction<f32> {
+        BaseFunction::Polinomial(PolinomialFunction::new(2).unwrap())
+    }
+
+    #[cfg(feature = "f64")]
+    fn get_parametric_function() -> ParametricFunction<f64> {
+        let mut rng = rand::thread_rng();
         let a = loop {
-            let val = rng.random_range(-5.0..5.0);
-            if (val as f32).abs() > f32::EPSILON {
+            let val = rng.gen_range(-5.0..5.0);
+            if val.abs() > f64::EPSILON {
                 break val;
             }
         };
         let b = loop {
-            let val = rng.random_range(-5.0..5.0);
-            if (val as f32).abs() > f32::EPSILON {
+            let val = rng.gen_range(-5.0..5.0);
+            if val.abs() > f64::EPSILON {
                 break val;
             }
         };
-        let c = rng.random_range(-100.0..100.0);
-        let d = rng.random_range(-100.0..100.0);
+        let c = rng.gen_range(-100.0..100.0);
+        let d = rng.gen_range(-100.0..100.0);
+        ParametricFunction::new(
+            get_baseline_function(),
+            BaseFunctionParameters::new(a, b, c, d),
+        )
+    }
+
+    #[cfg(not(feature = "f64"))]
+    fn get_parametric_function() -> ParametricFunction<f32> {
+        let mut rng = rand::thread_rng();
+        let a = loop {
+            let val = rng.gen_range(-5.0..5.0);
+            if val.abs() > f32::EPSILON {
+                break val;
+            }
+        };
+        let b = loop {
+            let val = rng.gen_range(-5.0..5.0);
+            if val.abs() > f32::EPSILON {
+                break val;
+            }
+        };
+        let c = rng.gen_range(-100.0..100.0);
+        let d = rng.gen_range(-100.0..100.0);
         ParametricFunction::new(
             get_baseline_function(),
             BaseFunctionParameters::new(a, b, c, d),

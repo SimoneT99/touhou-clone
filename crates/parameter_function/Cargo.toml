@@ -8,6 +8,7 @@ bevy_reflect = "0.17.3"
 serde = { version = "1.0.228", features = ["derive"] }
 divan = { version = "0.1.21", optional = true }
 rand = { version = "0.9.2", optional = true }
+num = "0.4.3"
 
 [[bench]]
 name = "mod"
@@ -21,6 +22,7 @@ required-features = ["benchmarking"]
 [features]
 benchmarking = ["divan", "rand"]
 optimized_for_memory = []
+f64 = []
 
 [profile.bench-slow]
 inherits = "release"

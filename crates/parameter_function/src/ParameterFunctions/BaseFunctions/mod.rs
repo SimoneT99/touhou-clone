@@ -22,6 +22,7 @@
 //! let value = constant.get_value(10.0).unwrap(); // Returns 5.0
 //! ```
 
+use num::Float;
 /* use bevy::reflect::Reflect; */
 use serde::{Serialize, Deserialize};
 
@@ -69,33 +70,33 @@ use crate::ParameterFunctions::{
 /// let constant = BaseFunction::Constant(ConstantFunction::new(42.0));
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub enum BaseFunction{
+pub enum BaseFunction<T : Float>{
     /// A constant function that returns the same value for all inputs.
-    Constant(ConstantFunction),
+    Constant(ConstantFunction<T>),
 
     /// A polynomial function in base form with configurable degree.
-    Polinomial(PolinomialFunction),
+    Polinomial(PolinomialFunction<T>),
 
     /// An exponential function with configurable base.
-    Exponential(ExponentialFunction),
+    Exponential(ExponentialFunction<T>),
 
     /// Trigonometric functions (sin, cos, tan) and their inverse functions.
-    Trigonometric(TrigonometricFunction),
+    Trigonometric(TrigonometricFunction<T>),
 
     /// Logarithmic functions for diminishing growth patterns.
-    Logarithmic(LogarithmicFunction),
+    Logarithmic(LogarithmicFunction<T>),
 
     /// Logistic function (Sigmoid).
-    Logistic(LogisticFunction),
+    Logistic(LogisticFunction<T>),
 }
 
-impl Default for BaseFunction {
+impl<T: Float> Default for BaseFunction<T> {
     fn default() -> Self {
         BaseFunction::Polinomial(PolinomialFunction::default())
     }
 }
 
-impl ParameterFunctionCalculation for BaseFunction {
+impl<T: Float> ParameterFunctionCalculation<T> for BaseFunction<T> {
     /// Evaluates the base function at the given point.
     ///
     /// Delegates to the specific function implementation based on the variant.
@@ -113,7 +114,7 @@ impl ParameterFunctionCalculation for BaseFunction {
     /// Returns `ParameterFunctionValueError` if:
     /// - The specific function's domain is violated
     /// - The input or result is NaN or infinite
-    fn get_value(&self, x: f32) -> Result<f32, ParameterFunctionValueError> {
+    fn get_value(&self, x: T) -> Result<T, ParameterFunctionValueError> {
         match self {
             BaseFunction::Constant(constant_function) => constant_function.get_value(x),
             BaseFunction::Polinomial(func) => func.get_value(x),
@@ -141,7 +142,7 @@ impl ParameterFunctionCalculation for BaseFunction {
     /// Returns `ParameterFunctionIntegralError` if:
     /// - The integral is undefined for the specific function
     /// - Integration encounters domain violations
-    fn get_integral(&self, x: f32) -> Result<f32, ParameterFunctionIntegralError> {
+    fn get_integral(&self, x: T) -> Result<T, ParameterFunctionIntegralError> {
         match self {
             BaseFunction::Constant(constant_function) => constant_function.get_integral(x),
             BaseFunction::Polinomial(func) => func.get_integral(x),
