@@ -19,7 +19,8 @@ Features:
 
 ## Quality of Life
 - Benchmarks: run with **cargo bench --features benchmarking**
-
+- Builder: a builder is avaiable in order to make simpler the build of the functions
+- 
 ## Use Cases
 - Time-dependent parameters or parameters based on runtime values
     - The integral is especially useful for calculating time-dependent parameters, such as an entity's position after movement with changing speed
@@ -33,6 +34,7 @@ Features:
 - Optimization
 - Additional functions
 - Support for derivatives
+- Keep working on usability
 
 ## Benchmark
 To run the benchmark:
