@@ -1,0 +1,18 @@
+[package]
+name = "pattern_library_visualizer"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "pattern_visualizer"
+path = "src/main.rs"
+
+[lib]
+name = "pattern_library_visualizer"
+path = "src/lib.rs"
+
+[dependencies]
+bevy = { version = "0.17.3" }
+pattern_library = {path = "../pattern_library"}
+parameter_function = {path = "../parameter_function"}
+ini = "1.3"

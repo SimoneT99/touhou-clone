@@ -1,0 +1,8 @@
+[package]
+name = "pattern_library"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bevy_math = "0.17.3"
+parameter_function = { path = "../parameter_function" }

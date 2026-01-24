@@ -8,3 +8,5 @@
 
 # crates
 crates/parameter_function/target/*
+crates/pattern_library/target/*
+crates/pattern_library_visualizer/target/*
