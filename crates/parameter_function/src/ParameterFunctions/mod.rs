@@ -29,6 +29,8 @@ use CompositeFunctions::*;
 pub mod error_handling;
 use error_handling::*;
 
+pub mod builder;
+
 /// Trait for parameter functions used in bullet movement calculations.
 ///
 /// Implementors provide both function evaluation and integral computation,

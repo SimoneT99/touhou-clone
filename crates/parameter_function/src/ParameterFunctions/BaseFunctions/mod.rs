@@ -27,25 +27,25 @@ use num::Float;
 use serde::{Serialize, Deserialize};
 
 mod polinomial_function;
-pub use polinomial_function::*;
+pub use polinomial_function::PolinomialFunction;
 
 mod exponential_function;
-pub use exponential_function::*;
+pub use exponential_function::ExponentialFunction;
 
 mod trigonometric_functions;
-pub use trigonometric_functions::*;
+pub use trigonometric_functions::TrigonometricFunction;
 
 mod logarithmic_function;
-pub use logarithmic_function::*;
+pub use logarithmic_function::LogarithmicFunction;
 
 mod logistic_function;
-pub use logistic_function::*;
+pub use logistic_function::LogisticFunction;
 
 mod constant_function;
-pub use constant_function::*;
+pub use constant_function::ConstantFunction;
 
 mod parametric_function;
-pub use parametric_function::*;
+pub use parametric_function::{BaseFunctionParameters, ParametricFunction};
 
 use crate::ParameterFunctions::{
     ParameterFunctionCalculation,

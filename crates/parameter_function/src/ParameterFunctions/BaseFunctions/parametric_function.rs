@@ -43,7 +43,7 @@ use crate::ParameterFunctions::{
 /// // This doubles the amplitude and shifts up by 3
 /// ```
 #[derive(/* Reflect, */ Serialize, Deserialize, Clone)]
-pub(super) struct BaseFunctionParameters<T: Float> {
+pub struct BaseFunctionParameters<T: Float> {
     /// Vertical scaling factor (amplitude multiplier).
     vertical_scale: T,
 
