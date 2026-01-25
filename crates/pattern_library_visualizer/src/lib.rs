@@ -4,8 +4,8 @@ use bevy::{diagnostic::FrameTimeDiagnosticsPlugin, image::{ImageLoaderSettings, 
 
 mod pattern;
 
+use parameter_function::prelude::*;
 
-use parameter_function::ParameterFunctions::{BaseFunctions::{BaseFunction, PolinomialFunction}, CompositeFunctions::ClampedFunctionData, ParameterFunction};
 use pattern::*;
 
 mod visualizer;

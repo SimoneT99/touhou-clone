@@ -1,5 +1,5 @@
 use bevy_math::Vec2;
-use parameter_function::ParameterFunctions::{ParameterFunction};
+use parameter_function::prelude::{ParameterFunction};
 
 use crate::pattern_library::{patterns::circular_pattern};
 

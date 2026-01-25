@@ -1,5 +1,5 @@
 use bevy_math::Vec2;
-use parameter_function::ParameterFunctions::{ParameterFunction, ParameterFunctionCalculation};
+use parameter_function::prelude::{ParameterFunction, ParameterFunctionCalculation};
 use crate::pattern_library::{BidimensionalPattern, PatternParameters};
 
 pub struct RosePattern{

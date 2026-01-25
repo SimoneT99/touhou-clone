@@ -1,5 +1,5 @@
 use bevy_math::Vec2;
-use parameter_function::ParameterFunctions::ParameterFunctionCalculation;
+use parameter_function::prelude::ParameterFunctionCalculation;
 use crate::pattern_library::{BidimensionalPattern, PatternParameters};
 
 pub struct CircularPattern{

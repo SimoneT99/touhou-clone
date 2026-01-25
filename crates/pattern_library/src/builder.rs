@@ -1,5 +1,5 @@
 use crate::pattern_library::{BidimensionalPattern, PatternsCartesian};
-use parameter_function::ParameterFunctions::ParameterFunction;
+use parameter_function::prelude::ParameterFunction;
 
 pub trait PatternBuilder {
     fn set_base_pattern(&mut self, pattern: PatternsCartesian) -> &mut Self;
